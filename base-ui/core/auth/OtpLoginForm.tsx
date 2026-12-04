@@ -67,7 +67,7 @@ export function OtpLoginForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full max-w-[320px] flex-col gap-4">
+    <form onSubmit={onSubmit} className="flex w-full flex-col gap-4">
       <TextField isRequired name="email">
         <Label>{t("auth.emailLabel")}</Label>
         <InputGroup>
@@ -76,12 +76,13 @@ export function OtpLoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("auth.emailPlaceholder")}
           />
-          <InputGroup.Suffix className="pe-1">
+          <InputGroup.Suffix>
             <Button
               size="sm"
               variant="ghost"
               isDisabled={!email || countdown > 0}
               onPress={() => void sendCode()}
+              className={"px-px"}
             >
               {sending ? (
                 <Spinner color="current" size="sm" />

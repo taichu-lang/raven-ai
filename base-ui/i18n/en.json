@@ -41,7 +41,7 @@
     "wechatExpired": "QR code expired",
     "wechatRefresh": "Refresh QR code",
     "switchToAccount": "Sign in with password",
-    "switchToWechat": "Sign in with WeChat QR code",
+    "switchToWechat": "Sign in with WeChat",
     "emailLabel": "Email",
     "emailPlaceholder": "Enter your email",
     "passwordLabel": "Password",

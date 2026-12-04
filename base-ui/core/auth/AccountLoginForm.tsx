@@ -26,7 +26,7 @@ export function AccountLoginForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full max-w-[320px] flex-col gap-4">
+    <form onSubmit={onSubmit} className="flex w-full flex-col gap-4">
       <TextField isRequired name="email" value={email} onChange={setEmail}>
         <Label>{t("auth.emailLabel")}</Label>
         <Input placeholder={t("auth.emailPlaceholder")} />

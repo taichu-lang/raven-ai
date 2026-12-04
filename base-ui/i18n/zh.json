@@ -41,7 +41,7 @@
     "wechatExpired": "二维码已过期",
     "wechatRefresh": "刷新二维码",
     "switchToAccount": "使用账号密码登录",
-    "switchToWechat": "使用微信扫码登录",
+    "switchToWechat": "使用微信登录",
     "emailLabel": "邮箱",
     "emailPlaceholder": "请输入邮箱",
     "passwordLabel": "密码",

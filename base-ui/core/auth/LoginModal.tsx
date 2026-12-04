@@ -40,11 +40,21 @@ export function LoginModal() {
 
               {/* Right: login methods */}
               <div className="flex min-h-115 flex-col items-center justify-between gap-6 px-5 py-10 md:min-h-140 md:p-10 md:pt-12">
-                <Tabs className="mx-auto flex w-fit" onSelectionChange={(key) => setMethod(key as AuthMethod)}>
+                <Tabs className="mx-auto flex w-full" onSelectionChange={(key) => setMethod(key as AuthMethod)}>
                   <Tabs.ListContainer>
-                    <Tabs.List aria-label="options">
-                      <Tabs.Tab id="password">{t("auth.switchToAccount")}</Tabs.Tab>
-                      <Tabs.Tab id="wechat">{t("auth.switchToWechat")}</Tabs.Tab>
+                    <Tabs.List aria-label="options" className="w-full">
+                      <Tabs.Tab
+                        id="password"
+                        className="h-auto min-h-8 min-w-0 flex-1 px-2 py-1 leading-tight sm:h-8 sm:px-4 sm:py-0"
+                      >
+                        {t("auth.switchToAccount")}
+                      </Tabs.Tab>
+                      <Tabs.Tab
+                        id="wechat"
+                        className="h-auto min-h-8 min-w-0 flex-1 px-2 py-1 leading-tight sm:h-8 sm:px-4 sm:py-0"
+                      >
+                        {t("auth.switchToWechat")}
+                      </Tabs.Tab>
                     </Tabs.List>
                   </Tabs.ListContainer>
                 </Tabs>
