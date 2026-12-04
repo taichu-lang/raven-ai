@@ -192,7 +192,8 @@ function ProfileDropdown() {
           <p className="text-muted text-xs">{t("sidebar.plan")}</p>
         </div>
       </Dropdown.Trigger>
-      <Dropdown.Popover className={"w-64"}>
+      {/* On mobile the drawer is narrower than w-64, so match the trigger (full sidebar width) to avoid overflow. */}
+      <Dropdown.Popover className={isMobile ? "w-(--trigger-width)" : "w-64"}>
         <div className="mx-3 mt-3 mb-1 flex items-center gap-2 text-sm">
           <Avatar size="sm" variant="soft" color="danger">
             <Avatar.Fallback>{name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
@@ -244,6 +245,8 @@ function LoginModalTrigger() {
 function FooterAccount() {
   const user = useAuth((s) => s.user);
   const hydrated = useAuthHydrated();
+  const isMobile = useMobile();
+  const rowRef = useRef<HTMLDivElement>(null);
 
   // Reserve the space, otherwise the SSR html paints the logged-out state first and then swaps to the profile.
   // TODO(Leo): use Skeleton.
@@ -254,13 +257,18 @@ function FooterAccount() {
   return user ? (
     <ProfileDropdown />
   ) : (
-    <div className="flex w-full items-center gap-2">
+    <div ref={rowRef} className="flex w-full items-center gap-2">
       <LoginModalTrigger />
       <Dropdown>
         <Button isIconOnly className={"shrink-0 rounded-lg"} variant="secondary">
           <MenuIcon className="text-muted size-4 shrink-0" />
         </Button>
-        <Dropdown.Popover placement="top end" className={"w-65"}>
+        {/* On mobile the drawer is narrower than w-65, so anchor to the whole footer row and match its width. */}
+        <Dropdown.Popover
+          placement="top end"
+          triggerRef={isMobile ? rowRef : undefined}
+          className={isMobile ? "w-(--trigger-width)" : "w-65"}
+        >
           <Dropdown.Menu>
             <Languages />
             <Themes />
