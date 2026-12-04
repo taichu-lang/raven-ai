@@ -1,7 +1,7 @@
 "use client";
 
 import { useRavenPlatform } from "base-ui/platform";
-import { ModelCatalog, groupModelsByFamily, groupModelsByPublisher } from "base-ui/types/models";
+import { ModelCatalog, groupModelsByFamily, groupModelsByLab } from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
 
 export function useModelCatalog() {
@@ -32,7 +32,7 @@ export function useModelCatalog() {
   }, [baseUrl]);
 
   const groups = useMemo(() => groupModelsByFamily(models), [models]);
-  const publisherGroup = useMemo(() => groupModelsByPublisher(models), [models]);
+  const labGroup = useMemo(() => groupModelsByLab(models), [models]);
 
-  return { models, groups, publisherGroup, loading };
+  return { models, groups, labGroup, loading };
 }

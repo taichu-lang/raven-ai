@@ -1,7 +1,6 @@
-export type ModelPublisher =
-  "deepseek" | "zai" | "moonshot" | "qwen" | "tencent" | "anthropic" | "openai" | "google";
+export type ModelLab = "deepseek" | "zai" | "moonshot" | "qwen" | "tencent" | "anthropic" | "openai" | "google";
 
-export const publisherNames: Record<ModelPublisher, string> = {
+export const labNames: Record<ModelLab, string> = {
   anthropic: "Anthropic",
   zai: "Z.ai",
   moonshot: "Moonshot",
@@ -48,7 +47,7 @@ export interface ModelCatalog {
   limit: ModelLimit;
   cost: ModelCost;
   protocols: string[];
-  publisher: ModelPublisher;
+  lab: ModelLab;
 }
 
 export function groupModelsByFamily(models: ModelCatalog[]): [string, ModelCatalog[]][] {
@@ -59,10 +58,10 @@ export function groupModelsByFamily(models: ModelCatalog[]): [string, ModelCatal
   return [...groups];
 }
 
-export function groupModelsByPublisher(models: ModelCatalog[]): [ModelPublisher, ModelCatalog[]][] {
-  const groups = new Map<ModelPublisher, ModelCatalog[]>();
+export function groupModelsByLab(models: ModelCatalog[]): [ModelLab, ModelCatalog[]][] {
+  const groups = new Map<ModelLab, ModelCatalog[]>();
   for (const m of models) {
-    groups.set(m.publisher, [...(groups.get(m.publisher) ?? []), m]);
+    groups.set(m.lab, [...(groups.get(m.lab) ?? []), m]);
   }
   return [...groups];
 }
