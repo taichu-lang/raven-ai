@@ -1,8 +1,6 @@
 import "@/styles/globals.css";
 
 import { PlatformProvider } from "@/platform/context";
-import { LoginModal } from "base-ui/auth";
-import { AppSidebar } from "base-ui/layout";
 import clsx from "clsx";
 import { routing } from "hero-next/i18n/routing";
 import { ThemeProvider } from "hero-next/theme";
@@ -47,13 +45,7 @@ export default async function RootLayout({
       <body className={clsx("text-foreground bg-background min-h-screen font-sans antialiased")}>
         <NextIntlClientProvider>
           <ThemeProvider theme={{ attribute: "class", defaultTheme: "dark" }} locale={locale}>
-            <PlatformProvider>
-              <div className="flex h-screen w-full overflow-hidden">
-                <AppSidebar />
-                <div className="flex-1 overflow-y-auto">{children}</div>
-              </div>
-              <LoginModal />
-            </PlatformProvider>
+            <PlatformProvider>{children}</PlatformProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

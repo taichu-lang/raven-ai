@@ -13,6 +13,7 @@
     "./platform": "./platform/index.ts",
     "./platform/cookie": "./platform/cookie.ts",
     "./mcp/*": "./core/mcp/*.tsx",
+    "./settings/*": "./core/settings/*.tsx",
     "./i18n/request": "./i18n/request.ts"
   },
   "devDependencies": {
