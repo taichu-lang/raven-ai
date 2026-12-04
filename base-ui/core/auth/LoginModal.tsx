@@ -38,7 +38,7 @@ export function LoginModal() {
               </div>
 
               {/* Right: login methods */}
-              <div className="flex min-h-115 flex-col items-center justify-between gap-6 p-10 md:min-h-140 md:pt-12">
+              <div className="flex min-h-115 flex-col items-center justify-between gap-6 px-5 py-10 md:min-h-140 md:p-10 md:pt-12">
                 <Tabs className="mx-auto flex w-fit" onSelectionChange={(key) => setMethod(key as AuthMethod)}>
                   <Tabs.ListContainer>
                     <Tabs.List aria-label="options">

@@ -78,11 +78,12 @@ export function ChatPageContent({ slug }: { slug: string }) {
       <div className="flex-1">
         <ChatTurnList handleRef={turnListHandler} scrollPositionListener={setAtBottom} />
       </div>
-      {/* Radius of Composer is 24px, using '-mx-6' to enable Composer to cover message list when scrolling to top.*/}
-      <div className="sticky bottom-0 left-0 z-10 -mx-6">
+      {/* Composer bleeds over the page padding (px-3 / md:px-6), so it covers the message list when scrolling to top.*/}
+      <div className="sticky bottom-0 left-0 z-10 -mx-3 md:-mx-6">
         <ScrollBottomButton onClick={() => turnListHandler.current?.scrollToBottom()} visible={!atBottom} />
         <Composer url={`${baseUrl}/api/v1/chat/${slug}`} onTurnStarted={handleTurnStarted} />
-        <p className="text-background-inverse bg-background py-2 text-center text-xs">
+        {/* Keep the tip, and so the composer, above the home indicator. */}
+        <p className="text-background-inverse bg-background pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-center text-xs">
           {t("chat.reliabilityTip")}
         </p>
       </div>

@@ -17,6 +17,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Extend under the notch / home indicator; the layout pads itself with the safe-area insets.
+  viewportFit: "cover",
+  // Let the on-screen keyboard shrink the layout viewport, so the composer stays above it.
+  interactiveWidget: "resizes-content",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "white" },
     { media: "(prefers-color-scheme: dark)", color: "black" },
@@ -42,7 +48,7 @@ export default async function RootLayout({
   return (
     <html suppressHydrationWarning lang={locale}>
       <head />
-      <body className={clsx("text-foreground bg-background min-h-screen font-sans antialiased")}>
+      <body className={clsx("text-foreground bg-background min-h-dvh font-sans antialiased")}>
         <NextIntlClientProvider>
           <ThemeProvider theme={{ attribute: "class", defaultTheme: "dark" }} locale={locale}>
             <PlatformProvider>{children}</PlatformProvider>

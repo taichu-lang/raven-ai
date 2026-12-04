@@ -17,6 +17,7 @@
   },
   "sidebar": {
     "newTask": "新任务",
+    "toggle": "切换侧边栏",
     "extensions": "扩展",
     "channels": "频道",
     "tasks": "任务",

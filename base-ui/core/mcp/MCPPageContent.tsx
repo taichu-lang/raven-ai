@@ -12,7 +12,7 @@ function ServerCard({ id, name, description, command }: MCPServer) {
   const { baseUrl } = useRavenPlatform();
 
   return (
-    <Card className="max-w-xs">
+    <Card className="w-full">
       <Card.Header className="gap-2">
         <Card.Title className="text-base">{name}</Card.Title>
         <Card.Description>{description}</Card.Description>
@@ -61,8 +61,8 @@ export function MCPPageContent() {
   }, [getServers]);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid-col-3 grid gap-6">
+    <div className="pb-safe flex flex-col gap-2 p-3 md:p-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-6 xl:grid-cols-3">
         {servers.map((s) => (
           <ServerCard {...s} key={s.id} />
         ))}

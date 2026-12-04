@@ -9,6 +9,7 @@ import { Conversation } from "base-ui/types/chat";
 import { getUserName } from "base-ui/types/profile";
 import { usePathname, useRouter } from "hero-next/i18n/navigation";
 import { InfiniteScrollView, InfiniteScrollViewHandle, Item, MenuItem, Sidebar } from "hero-next/layout";
+import { useMobile } from "hero-next/hooks/useMobile";
 import { useTheme } from "hero-next/theme";
 import {
   BlocksIcon,
@@ -174,6 +175,7 @@ function ProfileDropdown() {
   const t = useTranslations();
   const user = useAuth((s) => s.user);
   const { logout } = useAuthExt();
+  const isMobile = useMobile();
 
   if (!user) return null;
 
@@ -207,10 +209,13 @@ function ProfileDropdown() {
             <User2Icon className="text-muted size-4 shrink-0" /> {t("sidebar.profile")}
           </Dropdown.Item>
           <Preferences />
-          <Dropdown.Item href="/settings">
-            <SettingsIcon className="text-muted size-4 shrink-0" />
-            {t("sidebar.settings")}
-          </Dropdown.Item>
+          {/* The settings page is not adapted to mobile, so its entry is desktop only. */}
+          {!isMobile && (
+            <Dropdown.Item href="/settings">
+              <SettingsIcon className="text-muted size-4 shrink-0" />
+              {t("sidebar.settings")}
+            </Dropdown.Item>
+          )}
           <Separator className="my-0.5" />
           <Dropdown.Item id="signOut" className="text-danger hover:bg-danger-soft-hover">
             <LogOutIcon className="text-danger size-4 shrink-0" />

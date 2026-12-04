@@ -17,6 +17,7 @@
   },
   "sidebar": {
     "newTask": "New task",
+    "toggle": "Toggle sidebar",
     "extensions": "Extensions",
     "channels": "Channels",
     "tasks": "Tasks",
