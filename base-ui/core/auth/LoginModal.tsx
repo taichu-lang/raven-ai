@@ -27,8 +27,9 @@ export function LoginModal() {
       variant="blur"
       className="bg-overlay/50"
     >
-      <Modal.Container placement="center">
-        <Modal.Dialog aria-label={t("auth.title")} className="relative overflow-hidden sm:max-w-4xl">
+      {/* Mobile: edge-to-edge except the safe-area insets; desktop keeps HeroUI's default spacing. */}
+      <Modal.Container placement="center" className="px-safe sm:px-10">
+        <Modal.Dialog aria-label={t("auth.title")} className="relative overflow-hidden p-0 sm:max-w-4xl sm:p-6">
           <Modal.CloseTrigger className="absolute top-3 right-3 z-10" />
           <Modal.Body className="p-0">
             <div className="grid md:grid-cols-[400px_1fr]">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Button, cn, Dropdown, Label, Separator } from "@heroui/react";
+import { Avatar, Button, cn, Dropdown, Label, Header as MenuHeader, Separator } from "@heroui/react";
 import { useAuth, useAuthExt, useAuthHydrated } from "base-ui/hooks/useAuth";
 import { useConversationScroller } from "base-ui/hooks/useConversationMutations";
 import { usePreference } from "base-ui/hooks/usePreference";
@@ -25,7 +25,7 @@ import {
   User2Icon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { type Key, type ReactNode, useEffect, useRef } from "react";
 import { Logo } from "../ui/Logo";
 import { getConversations } from "./lib";
 
@@ -65,94 +65,151 @@ function PreferenceSync() {
   return null;
 }
 
-function Languages() {
-  const t = useTranslations();
+interface PreferenceChoice {
+  selected: string;
+  options: { id: string; label: string }[];
+  onSelect: (key: string) => void;
+}
+
+function useLanguageChoice(): PreferenceChoice {
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
   const { setLocale } = usePreference();
 
-  const switchLocale = (key: string) => {
-    setLocale(key);
-    router.replace(pathname, { locale: key });
+  return {
+    selected: locale,
+    options: [
+      { id: "zh", label: "中文" },
+      { id: "en", label: "English" },
+    ],
+    onSelect: (key) => {
+      setLocale(key);
+      router.replace(pathname, { locale: key });
+    },
   };
+}
 
+function useThemeChoice(): PreferenceChoice {
+  const t = useTranslations();
+  const { theme, setTheme } = usePreference();
+  const { setTheme: setThemeMode } = useTheme();
+
+  return {
+    selected: theme,
+    options: [
+      { id: "light", label: t("sidebar.themeLight") },
+      { id: "dark", label: t("sidebar.themeDark") },
+    ],
+    onSelect: (key) => {
+      setTheme(key);
+      setThemeMode(key);
+    },
+  };
+}
+
+function ChoiceItems({ options }: Pick<PreferenceChoice, "options">) {
+  return options.map(({ id, label }) => (
+    <Dropdown.Item key={id} id={id} textValue={label}>
+      <Dropdown.ItemIndicator />
+      <Label>{label}</Label>
+    </Dropdown.Item>
+  ));
+}
+
+function onSingleSelect(onSelect: (key: string) => void) {
+  return (keys: "all" | Set<Key>) => {
+    if (keys === "all") return;
+    const [key] = keys;
+    if (key) onSelect(key as string);
+  };
+}
+
+function ChoiceSubmenu({ icon, title, choice }: { icon: ReactNode; title: string; choice: PreferenceChoice }) {
   return (
     <Dropdown.SubmenuTrigger>
       <Dropdown.Item>
-        <LanguagesIcon className="text-muted size-4 shrink-0" />
-        <Label>{t("sidebar.language")}</Label>
+        {icon}
+        <Label>{title}</Label>
         <ChevronRightIcon className="text-muted ms-auto size-4 shrink-0" />
       </Dropdown.Item>
       <Dropdown.Popover>
         <Dropdown.Menu
-          selectedKeys={[locale]}
+          selectedKeys={[choice.selected]}
           selectionMode="single"
-          onSelectionChange={(keys) => {
-            const [key] = keys;
-            if (key) {
-              switchLocale(key as string);
-            }
-          }}
+          onSelectionChange={onSingleSelect(choice.onSelect)}
         >
-          <Dropdown.Item id="zh" textValue="中文">
-            <Dropdown.ItemIndicator />
-            <Label>中文</Label>
-          </Dropdown.Item>
-          <Dropdown.Item id="en" textValue="English">
-            <Dropdown.ItemIndicator />
-            <Label>English</Label>
-          </Dropdown.Item>
+          <ChoiceItems options={choice.options} />
         </Dropdown.Menu>
       </Dropdown.Popover>
     </Dropdown.SubmenuTrigger>
+  );
+}
+
+function ChoiceSection({ title, choice }: { title: string; choice: PreferenceChoice }) {
+  return (
+    <Dropdown.Section
+      selectedKeys={[choice.selected]}
+      selectionMode="single"
+      onSelectionChange={onSingleSelect(choice.onSelect)}
+    >
+      <MenuHeader>{title}</MenuHeader>
+      <ChoiceItems options={choice.options} />
+    </Dropdown.Section>
+  );
+}
+
+function Languages() {
+  const t = useTranslations();
+  return (
+    <ChoiceSubmenu
+      icon={<LanguagesIcon className="text-muted size-4 shrink-0" />}
+      title={t("sidebar.language")}
+      choice={useLanguageChoice()}
+    />
   );
 }
 
 function Themes() {
   const t = useTranslations();
-  const { theme, setTheme } = usePreference();
-  const { setTheme: setThemeMode } = useTheme();
+  return (
+    <ChoiceSubmenu
+      icon={<PaletteIcon className="text-muted size-4 shrink-0" />}
+      title={t("sidebar.theme")}
+      choice={useThemeChoice()}
+    />
+  );
+}
 
-  const switchTheme = (key: string) => {
-    setTheme(key);
-    setThemeMode(key);
-  };
+/**
+ * Language and theme, inline as menu sections. Used on mobile, where the drawer is too narrow for
+ * submenus to open sideways.
+ */
+function PreferenceSections() {
+  const t = useTranslations();
+  const language = useLanguageChoice();
+  const theme = useThemeChoice();
 
   return (
-    <Dropdown.SubmenuTrigger>
-      <Dropdown.Item>
-        <PaletteIcon className="text-muted size-4 shrink-0" />
-        <Label>{t("sidebar.theme")}</Label>
-        <ChevronRightIcon className="text-muted ms-auto size-4 shrink-0" />
-      </Dropdown.Item>
-      <Dropdown.Popover>
-        <Dropdown.Menu
-          selectedKeys={[theme]}
-          selectionMode="single"
-          onSelectionChange={(keys) => {
-            const [key] = keys;
-            if (key) {
-              switchTheme(key as string);
-            }
-          }}
-        >
-          <Dropdown.Item id="light" textValue={t("sidebar.themeLight")}>
-            <Dropdown.ItemIndicator />
-            <Label>{t("sidebar.themeLight")}</Label>
-          </Dropdown.Item>
-          <Dropdown.Item id="dark" textValue={t("sidebar.themeDark")}>
-            <Dropdown.ItemIndicator />
-            <Label>{t("sidebar.themeDark")}</Label>
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown.Popover>
-    </Dropdown.SubmenuTrigger>
+    <>
+      <ChoiceSection title={t("sidebar.language")} choice={language} />
+      <ChoiceSection title={t("sidebar.theme")} choice={theme} />
+    </>
   );
 }
 
 function Preferences() {
   const t = useTranslations();
+  const isMobile = useMobile();
+
+  if (isMobile) {
+    return (
+      <>
+        <Separator className="my-0.5" />
+        <PreferenceSections />
+      </>
+    );
+  }
 
   return (
     <Dropdown.SubmenuTrigger>
@@ -192,8 +249,9 @@ function ProfileDropdown() {
           <p className="text-muted text-xs">{t("sidebar.plan")}</p>
         </div>
       </Dropdown.Trigger>
-      {/* On mobile the drawer is narrower than w-64, so match the trigger (full sidebar width) to avoid overflow. */}
-      <Dropdown.Popover className={isMobile ? "w-(--trigger-width)" : "w-64"}>
+      {/* On mobile the drawer is narrower than w-64, so match the trigger (full sidebar width) to avoid overflow.
+          max-w-none lifts HeroUI's built-in max-w-[48svw], which would otherwise cap the width on a phone. */}
+      <Dropdown.Popover className={isMobile ? "w-(--trigger-width) max-w-none" : "w-64"}>
         <div className="mx-3 mt-3 mb-1 flex items-center gap-2 text-sm">
           <Avatar size="sm" variant="soft" color="danger">
             <Avatar.Fallback>{name.slice(0, 2).toUpperCase()}</Avatar.Fallback>
@@ -263,15 +321,22 @@ function FooterAccount() {
         <Button isIconOnly className={"shrink-0 rounded-lg"} variant="secondary">
           <MenuIcon className="text-muted size-4 shrink-0" />
         </Button>
-        {/* On mobile the drawer is narrower than w-65, so anchor to the whole footer row and match its width. */}
+        {/* On mobile the drawer is narrower than w-65, so anchor to the whole footer row and match its width.
+            max-w-none lifts HeroUI's built-in max-w-[48svw], which would otherwise cap the width on a phone. */}
         <Dropdown.Popover
           placement="top end"
           triggerRef={isMobile ? rowRef : undefined}
-          className={isMobile ? "w-(--trigger-width)" : "w-65"}
+          className={isMobile ? "w-(--trigger-width) max-w-none" : "w-65"}
         >
           <Dropdown.Menu>
-            <Languages />
-            <Themes />
+            {isMobile ? (
+              <PreferenceSections />
+            ) : (
+              <>
+                <Languages />
+                <Themes />
+              </>
+            )}
           </Dropdown.Menu>
         </Dropdown.Popover>
       </Dropdown>
