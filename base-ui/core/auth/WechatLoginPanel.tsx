@@ -2,6 +2,7 @@
 
 import { Button, Spinner } from "@heroui/react";
 import { useAuthExt } from "base-ui/hooks/useAuth";
+import { uuid } from "hero-next/utils";
 import { CircleCheckIcon, RefreshCwIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { QRCodeSVG } from "qrcode.react";
@@ -18,7 +19,7 @@ export function WechatLoginPanel() {
   const t = useTranslations();
   const { login } = useAuthExt();
   const [status, setStatus] = useState<QrStatus>("pending");
-  const [ticket, setTicket] = useState(() => crypto.randomUUID());
+  const [ticket, setTicket] = useState(() => uuid());
 
   // Expiry timer, restarted whenever a fresh ticket is issued.
   useEffect(() => {
@@ -37,7 +38,7 @@ export function WechatLoginPanel() {
   }, [status, login]);
 
   const refresh = () => {
-    setTicket(crypto.randomUUID());
+    setTicket(uuid());
     setStatus("pending");
   };
 

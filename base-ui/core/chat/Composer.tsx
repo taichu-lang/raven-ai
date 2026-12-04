@@ -13,6 +13,7 @@ import {
 } from "hero-next/chat";
 import { Loading } from "hero-next/effects";
 import { useRouter } from "hero-next/i18n/navigation";
+import { uuid } from "hero-next/utils";
 import { useTranslations } from "next-intl";
 import React from "react";
 import { ActionSelector } from "./ActionSelector";
@@ -115,7 +116,7 @@ export function DraftComposer() {
     // starts here, so no AbortController is involved — the controller is created by
     // sendChatMessage inside the slug page's ChatContext, where the cancel button can reach it.
     const { setDraft } = useDraftMessage.getState();
-    const cid = crypto.randomUUID();
+    const cid = uuid();
     setDraft({ conversationID: cid, content: markdown, skills });
     router.push(conversationRouter(cid));
   };
