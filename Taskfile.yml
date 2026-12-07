@@ -6,6 +6,10 @@ tasks:
       - rm -rf web/.next
       - rm -rf release
 
+  build:
+    cmds:
+      - bun run build
+
   package:web:
     cmds:
       - bun install
