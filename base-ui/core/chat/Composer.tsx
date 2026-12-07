@@ -8,8 +8,10 @@ import {
   ChatComposer,
   ChatComposerDrawer,
   ChatComposerValue,
+  ChatSelectionList,
   useActiveTurn,
   useChatView,
+  useChatViewActions,
 } from "hero-next/chat";
 import { Loading } from "hero-next/effects";
 import { useRouter } from "hero-next/i18n/navigation";
@@ -79,6 +81,8 @@ export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (
   const { sendChatMessage } = useEventSource();
   const status = useActiveTurn((s) => s.status);
   const loading = useChatView((s) => s.loading);
+  const selections = useChatView((s) => s.selections);
+  const { clearSelections } = useChatViewActions();
 
   const handleSubmit = ({ markdown, skills }: ChatComposerValue) => {
     sendChatMessage(
@@ -87,11 +91,14 @@ export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (
         text: markdown,
         metadata: {
           skills,
+          selections: selections.length > 0 ? selections : undefined,
         },
       },
       url,
       onTurnStarted,
     );
+    // The selections are context for this message only.
+    clearSelections();
   };
 
   return (
@@ -99,6 +106,7 @@ export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (
       onSubmit={handleSubmit}
       input={{ placeholder: t("chat.placeholder") }}
       drawer={<NotificationDrawer url={url} />}
+      headerActions={<ChatSelectionList />}
       footActions={<ActionSelector />}
       footContext={<ModelSelector />}
       disabled={loading || status !== "idle"}

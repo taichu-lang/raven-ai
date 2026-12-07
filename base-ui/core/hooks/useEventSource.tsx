@@ -31,6 +31,8 @@ const EventType = {
 
 interface ChatRequestMeta {
   skills?: Skill[];
+  // Text picked from earlier assistant messages, as extra context for this message.
+  selections?: string[];
 }
 
 // The user's answers to a pending question tool call.
