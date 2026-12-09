@@ -1,7 +1,7 @@
 "use client";
 
 import { Skill } from "hero-next/chat";
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { SkillsLoader } from "./skills";
 import { noopTokenStore, TokenStore } from "./token";
 
@@ -44,11 +44,9 @@ export function RavenPlatformProvider({
   children: React.ReactNode;
   value?: Partial<RavenPlatform>;
 }) {
-  return (
-    <RavenPlatformContext.Provider value={{ ...defaultContext, ...value }}>
-      {children}
-    </RavenPlatformContext.Provider>
-  );
+  const platform = useMemo(() => ({ ...defaultContext, ...value }), [value]);
+
+  return <RavenPlatformContext.Provider value={platform}>{children}</RavenPlatformContext.Provider>;
 }
 
 export function useLoadSkills() {

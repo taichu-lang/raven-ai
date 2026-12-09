@@ -1,8 +1,10 @@
 "use client";
 
 import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
 import {
+  ImageAspectRatio,
   Message,
   QuestionToolArgs,
   Skill,
@@ -11,7 +13,10 @@ import {
   Turn,
   useActiveTurnActions,
 } from "hero-next/chat";
+import { absolutizeMedia } from "../chat/api";
 import { useConversationMutations } from "./useConversationMutations";
+import { useGenerativeMode } from "./useGenerativeMode";
+import { ModelKind } from "./useModelCatalog";
 import { usePreference } from "./usePreference";
 
 // One turn represents one conversation round, beginning with a user message.
@@ -33,6 +38,8 @@ interface ChatRequestMeta {
   skills?: Skill[];
   // Text picked from earlier assistant messages, as extra context for this message.
   selections?: string[];
+  // Only read in image mode.
+  aspect_ratio?: ImageAspectRatio;
 }
 
 // The user's answers to a pending question tool call.
@@ -46,13 +53,18 @@ interface Resumption {
 
 // A request either starts a new turn (text) or resumes a turn paused by human-in-the-loop (resume).
 interface ChatRequest {
+  kind: ModelKind;
+  // The main model; defaults to the preferred chat model. Image mode sets the image model here.
+  model: string;
   text?: string;
+  // Media of the media library attached to the message.
+  attachments?: { media_id: string }[];
   metadata?: ChatRequestMeta;
   resume?: Resumption;
-  model: string;
 }
 
 interface TurnStartEventData {
+  conversation_id: string;
   turn_seq: number;
   messages: Message[];
 }
@@ -73,6 +85,9 @@ export function useEventSource() {
   } = useActiveTurnActions();
   const { onConversationCreated } = useConversationMutations();
   const model = usePreference((s) => s.model);
+  const kind = useGenerativeMode((s) => s.kind);
+  const { baseUrl } = useRavenPlatform();
+  const parseMessage = (data: string) => absolutizeMedia([JSON.parse(data) as Message], baseUrl)[0];
 
   // Message flow on the stream. A turn (one user message) spans one or more
   // iterations; each iteration is one model call, optionally preceded by the
@@ -97,7 +112,7 @@ export function useEventSource() {
   //   turn.end                 after the final iteration.
   //
   const sendChatMessage = async (
-    request: Omit<ChatRequest, "model">,
+    request: Omit<ChatRequest, "model" | "kind">, // omit fields are loaded from context.
     url: string,
     onTurnStarted?: (id: string) => void,
   ) => {
@@ -111,10 +126,10 @@ export function useEventSource() {
       // The 'assistant_id' returns from the server, and is immutable, then the message list will not be
       // re-rendered.
       const meta = JSON.parse(data) as TurnStartEventData;
-      const messages = meta.messages ?? [];
+      const messages = absolutizeMedia(meta.messages ?? [], baseUrl);
       // A resumed turn carries no new user message; the store keeps the open turn so the resumed
       // stream continues it instead of splitting it.
-      startTurn(meta.turn_seq, messages);
+      startTurn(meta.turn_seq, messages, meta.conversation_id);
       if (messages.length) {
         onTurnStarted?.(messages[0].id);
       }
@@ -139,14 +154,14 @@ export function useEventSource() {
     };
 
     const onAssistantComplete = (data: string) => {
-      const message = JSON.parse(data) as Message;
+      const message = parseMessage(data);
       onStreamDone(message);
     };
 
     // The result of a tool call made in a previous iteration. Attach it to the matching ToolCallContent
     // instead of appending a standalone tool message, so the tool call card can show the outcome.
     const onToolResultMessage = (data: string) => {
-      const message = JSON.parse(data) as Message;
+      const message = parseMessage(data);
       const results = message.contents.filter(
         (content): content is ToolResultContent => content.type === "tool_result",
       );
@@ -198,8 +213,9 @@ export function useEventSource() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...request,
+          kind,
           model,
+          ...request,
         }),
         signal: abort.signal,
         onmessage(ev) {

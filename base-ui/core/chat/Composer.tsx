@@ -1,6 +1,7 @@
 "use client";
 
 import { Chip } from "@heroui/react";
+import { attachmentsRequest, takeAttachments } from "base-ui/hooks/useAttachments";
 import { useDraftMessage } from "base-ui/hooks/useDraftMessage";
 import { useEventSource } from "base-ui/hooks/useEventSource";
 import { useRavenPlatform } from "base-ui/platform";
@@ -18,7 +19,9 @@ import { useRouter } from "hero-next/i18n/navigation";
 import { uuid } from "hero-next/utils";
 import { useTranslations } from "next-intl";
 import React from "react";
-import { ActionSelector } from "./ActionSelector";
+import { buildGenerativeParam, useGenerativeMode } from "../hooks/useGenerativeMode";
+import { ActionSelector, ImageModeActions } from "./ActionSelector";
+import { AttachmentList } from "./Attachments";
 import { ConfirmationPanel } from "./ConfirmationPanel";
 import { ModelSelector } from "./ModelSelector";
 
@@ -76,22 +79,54 @@ function NotificationDrawer({ url }: { url: string }) {
   return null;
 }
 
-export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (id: string) => void }) {
+function ComposerFootActions() {
+  return (
+    <>
+      <ActionSelector />
+      <ImageModeActions />
+    </>
+  );
+}
+
+function ComposerHeaderActions() {
+  return (
+    <>
+      <AttachmentList />
+      <ChatSelectionList />
+    </>
+  );
+}
+
+// In image mode the composer picks the image model, the main model of the turn.
+function ComposerModelSelector() {
+  const kind = useGenerativeMode((s) => s.kind);
+  return <ModelSelector kind={kind} />;
+}
+
+function usePlaceholder() {
   const t = useTranslations();
+  const kind = useGenerativeMode((s) => s.kind);
+  return kind === "image" ? t("chat.imagePlaceholder") : t("chat.placeholder");
+}
+
+export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (id: string) => void }) {
   const { sendChatMessage } = useEventSource();
   const status = useActiveTurn((s) => s.status);
   const loading = useChatView((s) => s.loading);
   const selections = useChatView((s) => s.selections);
   const { clearSelections } = useChatViewActions();
+  const placeholder = usePlaceholder();
 
   const handleSubmit = ({ markdown, skills }: ChatComposerValue) => {
     sendChatMessage(
       {
         // markdown inline each skill as `<skill>` xml, same as the draft (first message) path.
         text: markdown,
+        ...attachmentsRequest(takeAttachments()),
         metadata: {
           skills,
           selections: selections.length > 0 ? selections : undefined,
+          ...buildGenerativeParam(),
         },
       },
       url,
@@ -104,20 +139,20 @@ export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (
   return (
     <ChatComposer
       onSubmit={handleSubmit}
-      input={{ placeholder: t("chat.placeholder") }}
+      input={{ placeholder }}
       drawer={<NotificationDrawer url={url} />}
-      headerActions={<ChatSelectionList />}
-      footActions={<ActionSelector />}
-      footContext={<ModelSelector />}
+      headerActions={<ComposerHeaderActions />}
+      footActions={<ComposerFootActions />}
+      footContext={<ComposerModelSelector />}
       disabled={loading || status !== "idle"}
     />
   );
 }
 
 export function DraftComposer() {
-  const t = useTranslations();
   const router = useRouter();
   const { conversationRouter } = useRavenPlatform();
+  const placeholder = usePlaceholder();
 
   const handleSubmit = ({ skills, markdown }: ChatComposerValue) => {
     // Store the draft and navigate; the slug page's ChatPageContent sends it. No request
@@ -125,7 +160,13 @@ export function DraftComposer() {
     // sendChatMessage inside the slug page's ChatContext, where the cancel button can reach it.
     const { setDraft } = useDraftMessage.getState();
     const cid = uuid();
-    setDraft({ conversationID: cid, content: markdown, skills });
+    setDraft({
+      conversationID: cid,
+      content: markdown,
+      // skills,
+      param: buildGenerativeParam(),
+      attachments: takeAttachments(),
+    });
     router.push(conversationRouter(cid));
   };
 
@@ -133,9 +174,10 @@ export function DraftComposer() {
   return (
     <ChatComposer
       onSubmit={handleSubmit}
-      input={{ placeholder: t("chat.placeholder") }}
-      footActions={<ActionSelector />}
-      footContext={<ModelSelector />}
+      input={{ placeholder }}
+      headerActions={<AttachmentList />}
+      footActions={<ComposerFootActions />}
+      footContext={<ComposerModelSelector />}
     />
   );
 }

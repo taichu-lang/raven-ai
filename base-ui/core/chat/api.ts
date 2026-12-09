@@ -1,5 +1,6 @@
 import { ApiResponse } from "base-ui/types/api";
 import { ConversationView } from "base-ui/types/chat";
+import { MediaContent, Message } from "hero-next/chat";
 
 export async function getConversation(
   server: string,
@@ -9,9 +10,104 @@ export async function getConversation(
     const client = await fetch(`${server}/api/v1/conversations/${conversationID}`);
     const response = (await client.json()) as ApiResponse<ConversationView>;
     if (response.code === 0) {
+      for (const turn of response.data.turns ?? []) {
+        absolutizeMedia(turn.messages, server);
+      }
       return response.data;
     }
   } catch {}
 
   return null;
+}
+
+/** One media of the user's media library. */
+export interface Media {
+  id: string;
+  source: "uploaded" | "generated";
+  media_type: string;
+  size: number;
+  width?: number;
+  height?: number;
+  prompt?: string;
+  origin_conversation_id?: string;
+  // Signed url of the content, valid for a limited time; relative to the api server.
+  url: string;
+  created_at: number;
+}
+
+export interface MediaPage {
+  items: Media[];
+  // The `from` of the next page; absent at the end.
+  next?: number;
+}
+
+/** Uploads an image to the media library; the same file uploaded twice returns the same media. */
+export async function uploadMedia(server: string, file: File): Promise<Media> {
+  const form = new FormData();
+  form.append("file", file);
+  const client = await fetch(`${server}/api/v1/media`, { method: "POST", body: form });
+  const response = (await client.json()) as ApiResponse<Media>;
+  if (response.code !== 0) {
+    throw new Error(response.message ?? `upload failed: ${client.status}`);
+  }
+
+  return { ...response.data, url: absoluteURL(server, response.data.url) };
+}
+
+export async function listMedia(server: string, from = 0, limit = 24): Promise<MediaPage> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (from > 0) {
+    params.set("from", String(from));
+  }
+
+  const client = await fetch(`${server}/api/v1/media?${params}`);
+  const response = (await client.json()) as ApiResponse<MediaPage>;
+  if (response.code !== 0) {
+    throw new Error(response.message ?? `list media failed: ${client.status}`);
+  }
+
+  const items = response.data.items.map((item) => ({ ...item, url: absoluteURL(server, item.url) }));
+  return { ...response.data, items };
+}
+
+export async function deleteMedia(server: string, id: string): Promise<void> {
+  const client = await fetch(`${server}/api/v1/media/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const response = (await client.json()) as ApiResponse<unknown>;
+  if (response.code !== 0) {
+    throw new Error(response.message ?? `delete media failed: ${client.status}`);
+  }
+}
+
+/**
+ * The media urls signed by the server are relative to the api server; a platform whose api lives elsewhere (ex:
+ * desktop) loads them from there. Mutates the freshly parsed messages in place.
+ */
+export function absolutizeMedia<M extends Message>(messages: M[], server: string): M[] {
+  if (!server) {
+    return messages;
+  }
+
+  const absolutize = (media?: MediaContent[]) => {
+    for (const item of media ?? []) {
+      if (item.url) {
+        item.url = absoluteURL(server, item.url);
+      }
+    }
+  };
+
+  for (const message of messages) {
+    for (const content of message.contents) {
+      if (content.type === "media") {
+        absolutize([content]);
+      } else if (content.type === "tool_result" || content.type === "tool_call") {
+        absolutize(content.media);
+      }
+    }
+  }
+
+  return messages;
+}
+
+function absoluteURL(server: string, url: string): string {
+  return url.startsWith("/") ? `${server}${url}` : url;
 }

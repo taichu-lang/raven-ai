@@ -1,5 +1,6 @@
-import { Skill } from "hero-next/chat";
 import { create } from "zustand";
+import type { Attachment } from "./useAttachments";
+import { GenerativeParam } from "./useGenerativeMode";
 
 /**
  * A message submitted on the landing page, waiting to be sent by the conversation page.
@@ -13,7 +14,8 @@ import { create } from "zustand";
 interface DraftMessage {
   content: string;
   conversationID: string;
-  skills?: Skill[];
+  param: GenerativeParam;
+  attachments?: Attachment[];
 }
 
 interface DraftMessageValue {

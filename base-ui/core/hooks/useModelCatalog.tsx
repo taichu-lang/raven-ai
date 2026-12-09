@@ -4,7 +4,14 @@ import { useRavenPlatform } from "base-ui/platform";
 import { ModelCatalog, groupModelsByFamily, groupModelsByLab } from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
 
-export function useModelCatalog() {
+/** The kind of models: chat models write text, image models create images. */
+export type ModelKind = "text" | "image";
+
+export function isImageModel(model: ModelCatalog): boolean {
+  return model.modalities?.output?.includes("image") ?? false;
+}
+
+export function useModelCatalog(kind: ModelKind = "text") {
   const { baseUrl } = useRavenPlatform();
   const [models, setModels] = useState<ModelCatalog[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -31,8 +38,9 @@ export function useModelCatalog() {
     return () => controller.abort();
   }, [baseUrl]);
 
-  const groups = useMemo(() => groupModelsByFamily(models), [models]);
-  const labGroup = useMemo(() => groupModelsByLab(models), [models]);
+  const filtered = useMemo(() => models.filter((m) => isImageModel(m) === (kind === "image")), [models, kind]);
+  const groups = useMemo(() => groupModelsByFamily(filtered), [filtered]);
+  const labGroup = useMemo(() => groupModelsByLab(filtered), [filtered]);
 
-  return { models, groups, labGroup, loading };
+  return { models: filtered, groups, labGroup, loading };
 }
