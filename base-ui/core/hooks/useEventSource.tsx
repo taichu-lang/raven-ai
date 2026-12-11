@@ -54,11 +54,17 @@ interface Resumption {
 // A request either starts a new turn (text) or resumes a turn paused by human-in-the-loop (resume).
 interface ChatRequest {
   kind: ModelKind;
-  // The main model; defaults to the preferred chat model. Image mode sets the image model here.
+  // The main model: the preferred chat model, or the preferred image model in image mode.
   model: string;
   text?: string;
-  // Media of the media library attached to the message.
+  // Media of the media library attached to the message; the reference images of an image edit.
   attachments?: { media_id: string }[];
+  // Image mode only: the media id of the image to edit. The mask applies to it, so it is kept apart from the
+  // attachments.
+  primary_image?: string;
+  // Image mode only: the media id of a png of the primary image's size, whose transparent pixels mark the
+  // region to edit. Without it the whole image is edited.
+  mask_image?: string;
   metadata?: ChatRequestMeta;
   resume?: Resumption;
 }
@@ -84,14 +90,14 @@ export function useEventSource() {
     onConfirmation,
   } = useActiveTurnActions();
   const { onConversationCreated } = useConversationMutations();
-  const model = usePreference((s) => s.model);
-  const kind = useGenerativeMode((s) => s.kind);
+  const chatModel = usePreference((s) => s.model);
+  const imageModel = usePreference((s) => s.imageModel);
+  const mode = useGenerativeMode((s) => s.kind);
   const { baseUrl } = useRavenPlatform();
   const parseMessage = (data: string) => absolutizeMedia([JSON.parse(data) as Message], baseUrl)[0];
 
-  // Message flow on the stream. A turn (one user message) spans one or more
-  // iterations; each iteration is one model call, optionally preceded by the
-  // tool calls that feed it:
+  // Message flow on the stream. A turn (one user message) spans one or more iterations; each iteration is one
+  // model call, optionally preceded by the tool calls that feed it:
   //
   //   conversation.start      once per conversation; no strict ordering with
   //                           turn.start: the backend emits it asynchronously.
@@ -112,7 +118,9 @@ export function useEventSource() {
   //   turn.end                 after the final iteration.
   //
   const sendChatMessage = async (
-    request: Omit<ChatRequest, "model" | "kind">, // omit fields are loaded from context.
+    // The kind and the model are not passed: the kind follows the generative mode, and the model the preference
+    // of the kind.
+    request: Omit<ChatRequest, "model" | "kind">,
     url: string,
     onTurnStarted?: (id: string) => void,
   ) => {
@@ -127,8 +135,8 @@ export function useEventSource() {
       // re-rendered.
       const meta = JSON.parse(data) as TurnStartEventData;
       const messages = absolutizeMedia(meta.messages ?? [], baseUrl);
-      // A resumed turn carries no new user message; the store keeps the open turn so the resumed
-      // stream continues it instead of splitting it.
+      // A resumed turn carries no new user message; the store keeps the open turn so the resumed stream
+      // continues it instead of splitting it.
       startTurn(meta.turn_seq, messages, meta.conversation_id);
       if (messages.length) {
         onTurnStarted?.(messages[0].id);
@@ -171,9 +179,8 @@ export function useEventSource() {
     const onHumanConfirmation = (data: string) => {
       const message = JSON.parse(data) as ToolCallContent[];
       const confirmation = message.map((m) => {
-        // The tool arguments may double-encode `questions` as a JSON string instead of an
-        // array (JSON.parse only decodes one level), so normalize it here and let consumers
-        // always see QuestionToolArgs.
+        // The tool arguments may double-encode `questions` as a JSON string instead of an array (JSON.parse
+        // only decodes one level), so normalize it here and let consumers always see QuestionToolArgs.
         const args = JSON.parse(m.arguments) as { questions: QuestionToolArgs["questions"] | string };
         const questions =
           typeof args.questions === "string"
@@ -193,6 +200,8 @@ export function useEventSource() {
       endTurn(turn);
     };
 
+    // The sample events keep one event per line, so they are not wrapped.
+    /* eslint-disable comment-length/limit-single-line-comments */
     // event: llm.reasoning.delta, data: {"id":"msg_5281e7e2-212a-4273-b3f7-8acbe9ce9960","role":"assistant","contents":[{"text":"The","type":"text"}]}
     // event: llm.delta, data: {"id":"msg_0362e91557a3ba07006ac45f1a9b9887d0b9ffe543b0ccedaf","role":"assistant","contents":[{"text":"Hello","type":"text"}]}
     // event: llm.complete, data: {"id":"resp_0362e91557a3ba07006ac45f19f79087d09eecad0a0426e5a4","role":"assistant","contents":[{"text":"Hello! How can I help you today? 😊","type":"text"}]}
@@ -200,22 +209,25 @@ export function useEventSource() {
     // event: llm.complete, data: {"id":"resp_96779961-2de2-9a43-8df5-cbad1c018e9a","role":"assistant","contents":[{"id":"msg_5281e7e2-212a-4273-b3f7-8acbe9ce9960","summary":"The user just says \"旅行路线规划\" (travel route planning) in Chinese. Very vague. I should ask clarifying questions. I should use the question tool to gather details. But maybe I should first respond conversationally in Chinese, and ask questions.\n\nLet me use the question tool with up to 3 questions: destination, travel dates/duration, style/party composition. Actually, the key info needed: 目的地, 天数/时间, 出行人数与偏好. Budget too. Let me limit to 3 questions.\n\nLet me ask:\n1. 目的地 (where) — options like 国内城市, 周边国家, 还没定/需要推荐... \n2. 天数与时间\n3. 旅行风格\n\nActually for destination, options are hard. Let me offer: \"还没定，帮我推荐\", \"国内短途\", \"长线/出境\". Hmm, better: ask about destination type.\n\nI'll keep it warm and concise, in Chinese.","type":"reasoning"},{"text":"好呀，帮你规划！不过得先摸清几个关键信息，不然容易做成一份\"看着挺美但走不动\"的行程 😄\n\n先回答我这几个问题：\n\n","type":"text"},{"id":"call_f39a869e513d456c832a8d88","name":"question","arguments":"{\"questions\": \"[{\\\"id\\\": \\\"destination\\\", \\\"header\\\": \\\"目的地\\\", \\\"question\\\": \\\"这次想去哪儿？\\\", \\\"options\\\": [{\\\"label\\\": \\\"还没定，帮我推荐\\\", \\\"description\\\": \\\"告诉我出发城市和季节，我给你几个候选路线对比\\\"}, {\\\"label\\\": \\\"已经有明确目的地\\\", \\\"description\\\": \\\"直接说城市/地区，我按那里排行程\\\"}, {\\\"label\\\": \\\"出境游\\\", \\\"description\\\": \\\"日本、东南亚、欧洲等，需要考虑签证和交通衔接\\\"}]}, {\\\"id\\\": \\\"duration\\\", \\\"header\\\": \\\"天数时间\\\", \\\"question\\\": \\\"大概玩几天，什么时候出发？\\\", \\\"options\\\": [{\\\"label\\\": \\\"周末 2-3 天\\\", \\\"description\\\": \\\"节奏紧凑，主打一个核心区域\\\"}, {\\\"label\\\": \\\"4-6 天\\\", \\\"description\\\": \\\"一条主线 + 一两个周边点\\\"}, {\\\"label\\\": \\\"7 天以上\\\", \\\"description\\\": \\\"可以多城市串联，需要留出缓冲日\\\"}]}, {\\\"id\\\": \\\"style\\\", \\\"header\\\": \\\"风格偏好\\\", \\\"question\\\": \\\"你更想要什么样的节奏和内容？\\\", \\\"options\\\": [{\\\"label\\\": \\\"松弛慢游\\\", \\\"description\\\": \\\"每天 1-2 个点，睡到自然醒，重体验不赶场\\\"}, {\\\"label\\\": \\\"经典打卡全覆盖\\\", \\\"description\\\": \\\"把必去景点尽量排进去，接受早出晚归\\\"}, {\\\"label\\\": \\\"自然风光/徒步\\\", \\\"description\\\": \\\"山川湖海优先，博物馆商圈往后排\\\"}, {\\\"label\\\": \\\"美食与在地生活\\\", \\\"description\\\": \\\"以小馆子、市集、街区漫游为主线\\\"}]}]\"}","type":"tool_call"}]}
     // event: tool.result, data: {"id":"msg_0362e91557a3ba07006ac45f1a9b9887d0b9ffe543b0ccedaf","role":"tool","contents":[{"type":"tool_result","tool_call_id":"call_01","name":"search","result":"..."}]}
     // event: turn.end, data: [DONE]
+    /* eslint-enable comment-length/limit-single-line-comments */
 
-    // The controller is created and registered in the chat store, not passed in by the caller:
-    // its lifetime must follow the request (which spans the landing page -> conversation page
-    // navigation for the first turn), not the composer component that triggered the submit.
-    // beginRequest also aborts any previous in-flight request, and the page's cancel button
-    // (cancelRequest) aborts this one through the same store.
-    // beginRequest also dismisses a pending confirmation, which a resume request answers.
+    // The controller is created and registered in the chat store, not passed in by the caller: its lifetime
+    // must follow the request (which spans the landing page -> conversation page navigation for the first
+    // turn), not the composer component that triggered the submit. beginRequest also aborts any previous
+    // in-flight request, and the page's cancel button (cancelRequest) aborts this one through the same store.
+    // beginRequest also dismisses a pending confirmation, which a resume request answers. An image edit always
+    // runs the image model, whatever the mode of the composer.
+    const kind: ModelKind = request.primary_image ? "image" : mode;
     const abort = beginRequest();
     try {
       await fetchEventSource(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          kind,
-          model,
           ...request,
+          kind,
+          // Image mode runs the image model, chat mode the chat model; null lets the server pick its default.
+          model: kind === "image" ? imageModel : chatModel,
         }),
         signal: abort.signal,
         onmessage(ev) {

@@ -10,6 +10,7 @@ import { ChatTurnList, ChatTurnListHandler, ScrollBottomButton } from "hero-next
 import { useChatViewActions } from "hero-next/chat";
 import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ImageEditor } from "./ImageEditor";
 
 export function ChatPageContent({ slug }: { slug: string }) {
   const t = useTranslations();
@@ -90,6 +91,7 @@ export function ChatPageContent({ slug }: { slug: string }) {
           {t("chat.reliabilityTip")}
         </p>
       </div>
+      <ImageEditor url={`${baseUrl}/api/v1/chat/${slug}`} onTurnStarted={handleTurnStarted} />
     </React.Fragment>
   );
 }

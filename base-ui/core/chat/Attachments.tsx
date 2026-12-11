@@ -97,8 +97,8 @@ export function AttachmentList() {
 }
 
 /**
- * The media library: every image the user uploaded or generated, in any conversation. A click attaches the image
- * to the next message; the images can be deleted from the library too.
+ * The media library: every image the user uploaded or generated, in any conversation. A click attaches the
+ * image to the next message; the images can be deleted from the library too.
  */
 export function MediaLibraryModal({
   isOpen,
@@ -111,16 +111,24 @@ export function MediaLibraryModal({
   const { baseUrl } = useRavenPlatform();
   const attachments = useAttachments((s) => s.attachments);
   const { add, remove } = useAttachments.getState();
+  const toggle = (media: Media) => {
+    if (attachments.some((a) => a.id === media.id)) {
+      remove(media.id);
+    } else {
+      add({ id: media.id, url: media.url, name: media.prompt });
+    }
+  };
   const [items, setItems] = useState<Media[]>([]);
   const [next, setNext] = useState<number | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
+  // The first page loads as the modal opens, so it starts loading.
+  const [loading, setLoading] = useState(true);
 
-  const load = useCallback(
+  const loadMore = useCallback(
     async (from: number) => {
       setLoading(true);
       try {
         const page = await listMedia(baseUrl, from);
-        setItems((current) => (from === 0 ? page.items : [...current, ...page.items]));
+        setItems((current) => [...current, ...page.items]);
         setNext(page.next);
       } catch (err) {
         toast.danger(t("chat.mediaLibraryFailed"), {
@@ -134,10 +142,34 @@ export function MediaLibraryModal({
   );
 
   useEffect(() => {
-    if (isOpen) {
-      load(0);
+    if (!isOpen) {
+      return;
     }
-  }, [isOpen, load]);
+
+    // The state is set in the callbacks only, never while the effect runs.
+    let current = true;
+    listMedia(baseUrl, 0)
+      .then((page) => {
+        if (current) {
+          setItems(page.items);
+          setNext(page.next);
+        }
+      })
+      .catch((err) => {
+        toast.danger(t("chat.mediaLibraryFailed"), {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      })
+      .finally(() => {
+        if (current) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [isOpen, baseUrl, t]);
 
   const handleDelete = async (media: Media) => {
     try {
@@ -170,11 +202,7 @@ export function MediaLibraryModal({
                         type="button"
                         className="size-full"
                         title={media.prompt}
-                        onClick={() =>
-                          attached
-                            ? remove(media.id)
-                            : add({ id: media.id, url: media.url, name: media.prompt })
-                        }
+                        onClick={() => toggle(media)}
                       >
                         {/* Signed media url of an unknown size: next/image adds nothing. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -209,7 +237,7 @@ export function MediaLibraryModal({
             )}
             <div className="flex justify-end gap-2">
               {next !== undefined && (
-                <Button size="sm" variant="ghost" isDisabled={loading} onClick={() => load(next)}>
+                <Button size="sm" variant="ghost" isDisabled={loading} onClick={() => loadMore(next)}>
                   {t("chat.loadMore")}
                 </Button>
               )}

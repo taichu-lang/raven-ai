@@ -32,7 +32,11 @@
     "deleteMediaFailed": "Failed to delete the image",
     "loadMore": "Load more",
     "done": "Done",
-    "imageModelPreference": "Image model"
+    "imageModelPreference": "Image model",
+    "imageEdit": {
+      "failed": "The edit failed. Try again.",
+      "tooManyReferences": "At most {max} reference images for an edit."
+    }
   },
   "sidebar": {
     "newTask": "New task",

@@ -32,7 +32,11 @@
     "deleteMediaFailed": "删除图片失败",
     "loadMore": "加载更多",
     "done": "完成",
-    "imageModelPreference": "图片模型"
+    "imageModelPreference": "图片模型",
+    "imageEdit": {
+      "failed": "编辑失败，请重试。",
+      "tooManyReferences": "编辑最多支持 {max} 张参考图。"
+    }
   },
   "sidebar": {
     "newTask": "新任务",

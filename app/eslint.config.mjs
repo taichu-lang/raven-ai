@@ -12,6 +12,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import { FlatCompat } from "@eslint/eslintrc";
+import commentLength from "eslint-plugin-comment-length";
+import nextPlugin from "@next/eslint-plugin-next";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,7 +50,6 @@ export default defineConfig([globalIgnores([
         "plugin:prettier/recommended",
         "plugin:react-hooks/recommended",
         "plugin:jsx-a11y/recommended",
-        "plugin:@next/next/recommended",
     )),
 
     plugins: {
@@ -147,5 +148,14 @@ export default defineConfig([globalIgnores([
             prev: ["const", "let", "var"],
             next: ["const", "let", "var"],
         }],
+    },
+},
+// The Next plugin ships a flat config, which FlatCompat cannot load.
+nextPlugin.configs.recommended,
+// Wraps comments at the Prettier print width; Prettier itself never reflows comments.
+commentLength.configs["flat/recommended"], {
+    rules: {
+        "comment-length/limit-single-line-comments": ["warn", { maxLength: 112 }],
+        "comment-length/limit-multi-line-comments": ["warn", { maxLength: 112 }],
     },
 }]);

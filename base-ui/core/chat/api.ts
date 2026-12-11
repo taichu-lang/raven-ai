@@ -23,7 +23,8 @@ export async function getConversation(
 /** One media of the user's media library. */
 export interface Media {
   id: string;
-  source: "uploaded" | "generated";
+  // A mask is the region of an image edit; it is never listed in the library.
+  source: "uploaded" | "generated" | "mask";
   media_type: string;
   size: number;
   width?: number;
@@ -42,9 +43,17 @@ export interface MediaPage {
 }
 
 /** Uploads an image to the media library; the same file uploaded twice returns the same media. */
-export async function uploadMedia(server: string, file: File): Promise<Media> {
+export async function uploadMedia(
+  server: string,
+  file: Blob,
+  options: { name?: string; purpose?: "mask" } = {},
+): Promise<Media> {
   const form = new FormData();
-  form.append("file", file);
+  form.append("file", file, options.name ?? (file instanceof File ? file.name : "blob"));
+  if (options.purpose) {
+    // A mask is kept out of the media library listing.
+    form.append("purpose", options.purpose);
+  }
   const client = await fetch(`${server}/api/v1/media`, { method: "POST", body: form });
   const response = (await client.json()) as ApiResponse<Media>;
   if (response.code !== 0) {

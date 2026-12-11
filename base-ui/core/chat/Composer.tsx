@@ -1,7 +1,7 @@
 "use client";
 
-import { Chip } from "@heroui/react";
-import { attachmentsRequest, takeAttachments } from "base-ui/hooks/useAttachments";
+import { Chip, toast } from "@heroui/react";
+import { attachmentsRequest, takeAttachments, useAttachments } from "base-ui/hooks/useAttachments";
 import { useDraftMessage } from "base-ui/hooks/useDraftMessage";
 import { useEventSource } from "base-ui/hooks/useEventSource";
 import { useRavenPlatform } from "base-ui/platform";
@@ -88,6 +88,26 @@ function ComposerFootActions() {
   );
 }
 
+/** The image model takes at most 6 images: the edited image and 5 references. */
+const MAX_EDIT_REFERENCES = 5;
+
+/** The image edit fields of a request, without the prompt and the reference images. */
+export interface ImageEditRequest {
+  primary_image: string;
+  mask_image?: string;
+}
+
+/**
+ * Turns the composer into the composer of an image edit: the attachments are the reference images, and the
+ * request always runs the image model on the edited image.
+ */
+export interface ComposerImageEdit {
+  /** The edit cannot be sent yet, ex: the image is loading. */
+  disabled?: boolean;
+  /** Builds the edit fields of the request as it is sent; null cancels the send. */
+  prepare: () => Promise<ImageEditRequest | null>;
+}
+
 function ComposerHeaderActions() {
   return (
     <>
@@ -109,13 +129,54 @@ function usePlaceholder() {
   return kind === "image" ? t("chat.imagePlaceholder") : t("chat.placeholder");
 }
 
-export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (id: string) => void }) {
+export function Composer({
+  url,
+  onTurnStarted,
+  edit,
+}: {
+  url: string;
+  onTurnStarted: (id: string) => void;
+  edit?: ComposerImageEdit;
+}) {
+  const t = useTranslations();
   const { sendChatMessage } = useEventSource();
   const status = useActiveTurn((s) => s.status);
   const loading = useChatView((s) => s.loading);
   const selections = useChatView((s) => s.selections);
   const { clearSelections } = useChatViewActions();
   const placeholder = usePlaceholder();
+  const disabled = loading || status !== "idle";
+
+  if (edit) {
+    // The prompt is sent as typed: the image model takes no skills. The aspect ratio is left out, so the edit
+    // keeps the size of the image.
+    const handleEdit = async ({ text }: ChatComposerValue): Promise<boolean> => {
+      if (useAttachments.getState().attachments.length > MAX_EDIT_REFERENCES) {
+        toast.danger(t("chat.imageEdit.tooManyReferences", { max: MAX_EDIT_REFERENCES }));
+        return false;
+      }
+
+      const fields = await edit.prepare();
+      if (!fields) {
+        return false;
+      }
+
+      sendChatMessage({ text, ...fields, ...attachmentsRequest(takeAttachments()) }, url, onTurnStarted);
+      return true;
+    };
+
+    return (
+      <ChatComposer
+        onSubmit={handleEdit}
+        input={{ placeholder: t("chat.imageEdit.prompt") }}
+        drawer={<NotificationDrawer url={url} />}
+        headerActions={<AttachmentList />}
+        footActions={<ActionSelector attachmentsOnly />}
+        footContext={<ModelSelector kind="image" />}
+        disabled={disabled || edit.disabled}
+      />
+    );
+  }
 
   const handleSubmit = ({ markdown, skills }: ChatComposerValue) => {
     sendChatMessage(
@@ -144,7 +205,7 @@ export function Composer({ url, onTurnStarted }: { url: string; onTurnStarted: (
       headerActions={<ComposerHeaderActions />}
       footActions={<ComposerFootActions />}
       footContext={<ComposerModelSelector />}
-      disabled={loading || status !== "idle"}
+      disabled={disabled}
     />
   );
 }

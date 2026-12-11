@@ -31,9 +31,14 @@ const CREATE_IMAGE = "create-image";
 const UPLOAD_IMAGE = "upload-image";
 const MEDIA_LIBRARY = "media-library";
 
-export function ActionSelector() {
+/**
+ * The actions of the composer: attach images, switch to the image mode, add skills. attachmentsOnly keeps the
+ * attach actions, ex: for the reference images of an image edit.
+ */
+export function ActionSelector({ attachmentsOnly = false }: { attachmentsOnly?: boolean }) {
   const t = useTranslations();
-  const { loadSkills, skills } = useLoadSkills();
+  const { loadSkills, skills: allSkills } = useLoadSkills();
+  const skills = attachmentsOnly ? [] : allSkills;
   const { addSkill } = useChatComposer();
   const setMode = useGenerativeMode((s) => s.setMode);
   const fileInputID = useId();
@@ -71,10 +76,12 @@ export function ActionSelector() {
               <ImagesIcon className="text-muted size-4 shrink-0" />
               <Label>{t("chat.mediaLibrary")}</Label>
             </Dropdown.Item>
-            <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")}>
-              <ImageIcon className="text-muted size-4 shrink-0" />
-              <Label>{t("chat.createImage")}</Label>
-            </Dropdown.Item>
+            {!attachmentsOnly && (
+              <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")}>
+                <ImageIcon className="text-muted size-4 shrink-0" />
+                <Label>{t("chat.createImage")}</Label>
+              </Dropdown.Item>
+            )}
             {skills.length > 0 && (
               <Dropdown.SubmenuTrigger>
                 <Dropdown.Item id="skills" textValue={t("chat.skills")}>
@@ -115,8 +122,8 @@ const aspectRatioLabels: Record<ImageAspectRatio, string> = {
 };
 
 /**
- * The foot actions of the image mode: the mode chip, which leaves the mode, and the aspect ratio picker. Renders
- * nothing in chat mode.
+ * The foot actions of the image mode: the mode chip, which leaves the mode, and the aspect ratio picker.
+ * Renders nothing in chat mode.
  */
 export function ImageModeActions() {
   const t = useTranslations();
