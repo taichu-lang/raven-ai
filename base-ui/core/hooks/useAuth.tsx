@@ -1,8 +1,8 @@
 import { toast } from "@heroui/react";
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch, useRavenPlatform } from "base-ui/platform";
 import { ApiCodeOK, ApiCodeSystem, ApiResponse } from "base-ui/types/api";
 import { AuthMethod, LoginRequest, User, UserAuth } from "base-ui/types/profile";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -61,11 +61,71 @@ export const useAuth = create<AuthState>()(
 
 export const useAuthHydrated = () => useAuth((s) => s.hydrated);
 
+/**
+ * Keeps the auth state in step with the api server. Mount it once (LoginModal does), it:
+ *
+ * - restores the session on mount: the persisted profile is shown already, this asks the backend who the token
+ *   belongs to and sets the status from `unknown` to `authenticated` or `anonymous`;
+ * - signs the user out when the api server rejects the session mid-way (ex: the token expired while the app
+ *   stayed open); the platform fetch has cleared the token already. Only a verified session asks to log in
+ *   again: while the status is `unknown` the restore settles it, and an anonymous user has nothing to lose.
+ */
+export function useSessionGuard() {
+  const { device, tokenStore, subscribeUnauthorized } = useRavenPlatform();
+  const request = useFetch();
+
+  useEffect(
+    () =>
+      subscribeUnauthorized(() => {
+        const { status, setAnonymous, toggleAuthModal } = useAuth.getState();
+        if (status === "authenticated") {
+          setAnonymous();
+          toggleAuthModal(true);
+        }
+      }),
+    [subscribeUnauthorized],
+  );
+
+  useEffect(() => {
+    const { setUser, setAnonymous } = useAuth.getState();
+    const restore = async () => {
+      try {
+        // Web: `token` is always null, the HttpOnly cookie is attached by the browser (and by the next.js
+        // route). Desktop: the platform fetch sends the same cached token as the bearer header.
+        const token = await tokenStore.get();
+        if (device === "desktop" && !token) {
+          setAnonymous();
+          return;
+        }
+
+        const res = await request("/api/v1/auth/me");
+        // 401: the platform fetch has cleared the rejected token already. Other failures do not drop the
+        // token, it may still be valid.
+        if (!res.ok) {
+          setAnonymous();
+          return;
+        }
+
+        const data = (await res.json()) as ApiResponse<User>;
+        if (data.code > 0) {
+          setAnonymous();
+          return;
+        }
+
+        setUser(data.data);
+      } catch {
+        setAnonymous();
+      }
+    };
+
+    void restore();
+  }, [device, tokenStore, request]);
+}
+
 export function useAuthExt() {
-  const { baseUrl, device, tokenStore } = useRavenPlatform();
+  const { baseUrl, tokenStore } = useRavenPlatform();
   const setUser = useAuth((s) => s.setUser);
   const signOut = useAuth((s) => s.signOut);
-  const setAnonymous = useAuth((s) => s.setAnonymous);
   const toggleAuthModal = useAuth((s) => s.toggleAuthModal);
   const [pending, setPending] = useState<boolean>(false);
 
@@ -120,42 +180,5 @@ export function useAuthExt() {
     signOut();
   }, [tokenStore, signOut]);
 
-  // Restores the session after a reload by asking the backend who the token belongs to.
-  const restore = useCallback(async () => {
-    try {
-      // Web: `token` is always null, the HttpOnly cookie is attached by the browser (and by the next.js route).
-      const token = await tokenStore.get();
-      if (device === "desktop" && !token) {
-        setAnonymous();
-        return;
-      }
-
-      const res = await fetch(`${baseUrl}/api/v1/auth/me`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (res.status === 401) {
-        await tokenStore.clear().catch(() => {});
-        setAnonymous();
-        return;
-      }
-
-      if (!res.ok) {
-        // Do not drop the token on server errors, it may still be valid.
-        setAnonymous();
-        return;
-      }
-
-      const data = (await res.json()) as ApiResponse<User>;
-      if (data.code > 0) {
-        setAnonymous();
-        return;
-      }
-
-      setUser(data.data);
-    } catch {
-      setAnonymous();
-    }
-  }, [baseUrl, device, tokenStore, setUser, setAnonymous]);
-
-  return { pending, login, logout, restore };
+  return { pending, login, logout };
 }

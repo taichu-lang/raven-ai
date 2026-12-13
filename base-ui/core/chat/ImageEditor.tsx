@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "@heroui/react";
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch } from "base-ui/platform";
 import { ImageEditorComposerContext, ImageEditorDrawer } from "hero-next/blocks/chat";
 import { MediaContent, MediaID, Turn, useActiveTurn, useChatView, useImageEditor } from "hero-next/chat";
 import { useTranslations } from "next-intl";
@@ -34,7 +34,7 @@ export function ImageEditor(props: { url: string; onTurnStarted: (id: string) =>
 
 function ImageEditorSession({ url, onTurnStarted }: { url: string; onTurnStarted: (id: string) => void }) {
   const t = useTranslations();
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
   const activeTurn = useActiveTurn((s) => s.turn);
   const turns = useChatView((s) => s.turns);
   const [edit, setEdit] = useState<SentEdit | null>(null);
@@ -70,7 +70,7 @@ function ImageEditorSession({ url, onTurnStarted }: { url: string; onTurnStarted
     let maskID: string | undefined;
     if (mask) {
       try {
-        maskID = (await uploadMedia(baseUrl, mask, { name: "mask.png", purpose: "mask" })).id;
+        maskID = (await uploadMedia(request, mask, { name: "mask.png", purpose: "mask" })).id;
       } catch (err) {
         toast.danger(t("chat.imageEdit.failed"), {
           description: err instanceof Error ? err.message : undefined,

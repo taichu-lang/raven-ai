@@ -1,17 +1,18 @@
+import { ApiFetch } from "base-ui/platform";
 import { ApiResponse } from "base-ui/types/api";
 import { ConversationView } from "base-ui/types/chat";
 import { MediaContent, MediaKind, Message } from "hero-next/chat";
 
 export async function getConversation(
-  server: string,
+  request: ApiFetch,
   conversationID: string,
 ): Promise<ConversationView | null> {
   try {
-    const client = await fetch(`${server}/api/v1/conversations/${conversationID}`);
+    const client = await request(`/api/v1/conversations/${conversationID}`);
     const response = (await client.json()) as ApiResponse<ConversationView>;
     if (response.code === 0) {
       for (const turn of response.data.turns ?? []) {
-        absolutizeMedia(turn.messages, server);
+        absolutizeMedia(turn.messages, client.url);
       }
       return response.data;
     }
@@ -33,7 +34,8 @@ export interface Media {
   name?: string;
   prompt?: string;
   origin_conversation_id?: string;
-  // Signed url of the content, valid for a limited time; relative to the api server.
+  // Signed url of the content, valid for a limited time; relative to the api server, absolutize by the
+  // helpers.
   url: string;
   created_at: number;
 }
@@ -49,7 +51,7 @@ export interface MediaPage {
  * same media.
  */
 export async function uploadMedia(
-  server: string,
+  request: ApiFetch,
   file: Blob,
   options: { name?: string; purpose?: "mask" } = {},
 ): Promise<Media> {
@@ -59,13 +61,13 @@ export async function uploadMedia(
     // A mask is kept out of the media library listing.
     form.append("purpose", options.purpose);
   }
-  const client = await fetch(`${server}/api/v1/media`, { method: "POST", body: form });
+  const client = await request("/api/v1/media", { method: "POST", body: form });
   const response = (await client.json()) as ApiResponse<Media>;
   if (response.code !== 0) {
     throw new Error(response.message ?? `upload failed: ${client.status}`);
   }
 
-  return { ...response.data, url: absoluteURL(server, response.data.url) };
+  return { ...response.data, url: absoluteURL(client.url, response.data.url) };
 }
 
 // The file picker filter of each kind. Markdown is matched by its extension too, as browsers rarely know its
@@ -83,7 +85,7 @@ export function acceptOfKinds(kinds: readonly MediaKind[]): string {
 
 /** Lists the media library, newest first; kinds keeps only the media of those kinds, none lists every kind. */
 export async function listMedia(
-  server: string,
+  request: ApiFetch,
   from = 0,
   options: { limit?: number; kinds?: readonly MediaKind[] } = {},
 ): Promise<MediaPage> {
@@ -95,18 +97,18 @@ export async function listMedia(
     params.set("from", String(from));
   }
 
-  const client = await fetch(`${server}/api/v1/media?${params}`);
+  const client = await request(`/api/v1/media?${params}`);
   const response = (await client.json()) as ApiResponse<MediaPage>;
   if (response.code !== 0) {
     throw new Error(response.message ?? `list media failed: ${client.status}`);
   }
 
-  const items = response.data.items.map((item) => ({ ...item, url: absoluteURL(server, item.url) }));
+  const items = response.data.items.map((item) => ({ ...item, url: absoluteURL(client.url, item.url) }));
   return { ...response.data, items };
 }
 
-export async function deleteMedia(server: string, id: string): Promise<void> {
-  const client = await fetch(`${server}/api/v1/media/${encodeURIComponent(id)}`, { method: "DELETE" });
+export async function deleteMedia(request: ApiFetch, id: string): Promise<void> {
+  const client = await request(`/api/v1/media/${encodeURIComponent(id)}`, { method: "DELETE" });
   const response = (await client.json()) as ApiResponse<unknown>;
   if (response.code !== 0) {
     throw new Error(response.message ?? `delete media failed: ${client.status}`);
@@ -115,17 +117,18 @@ export async function deleteMedia(server: string, id: string): Promise<void> {
 
 /**
  * The media urls signed by the server are relative to the api server; a platform whose api lives elsewhere (ex:
- * desktop) loads them from there. Mutates the freshly parsed messages in place.
+ * desktop) loads them from there. `base` is the api server's origin or the url of one of its responses. Mutates
+ * the freshly parsed messages in place.
  */
-export function absolutizeMedia<M extends Message>(messages: M[], server: string): M[] {
-  if (!server) {
+export function absolutizeMedia<M extends Message>(messages: M[], base: string): M[] {
+  if (!base) {
     return messages;
   }
 
   const absolutize = (media?: MediaContent[]) => {
     for (const item of media ?? []) {
       if (item.url) {
-        item.url = absoluteURL(server, item.url);
+        item.url = absoluteURL(base, item.url);
       }
     }
   };
@@ -143,6 +146,7 @@ export function absolutizeMedia<M extends Message>(messages: M[], server: string
   return messages;
 }
 
-function absoluteURL(server: string, url: string): string {
-  return url.startsWith("/") ? `${server}${url}` : url;
+// `base` is the origin of the api server, or the url of a response of it; empty keeps the url relative.
+function absoluteURL(base: string, url: string): string {
+  return base && url.startsWith("/") ? new URL(url, base).href : url;
 }

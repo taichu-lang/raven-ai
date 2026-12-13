@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "rm -rf web/.next && bun run --cwd web dev",
     "build": "bun run --cwd web build",
-    "app:dev": "rm -rf app/.next && bun run --cwd app tauri dev"
+    "app:dev": "rm -rf app/.next app/out && bun run --cwd app tauri dev"
   },
   "workspaces": [
     "app",

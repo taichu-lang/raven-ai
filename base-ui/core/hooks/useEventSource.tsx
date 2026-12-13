@@ -102,7 +102,7 @@ export function useEventSource() {
   const textModel = useGenerativeMode((s) => s.textModel);
   const imageModel = useGenerativeMode((s) => s.imageModel);
   const mode = useGenerativeMode((s) => s.kind);
-  const { baseUrl } = useRavenPlatform();
+  const { baseUrl, fetch } = useRavenPlatform();
   const parseMessage = (data: string) => absolutizeMedia([JSON.parse(data) as Message], baseUrl)[0];
 
   // Message flow on the stream. A turn (one user message) spans one or more iterations; each iteration is one
@@ -237,6 +237,8 @@ export function useEventSource() {
           model: kind === "image" ? imageModel : textModel,
         }),
         signal: abort.signal,
+        // Carries the auth of the platform (ex: the bearer token on desktop, which has no session cookie).
+        fetch,
         onmessage(ev) {
           switch (ev.event) {
             case "error":

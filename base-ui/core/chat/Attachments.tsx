@@ -2,7 +2,7 @@
 
 import { Button, Modal, Skeleton, toast } from "@heroui/react";
 import { MAX_ATTACHMENTS, useAttachments } from "base-ui/hooks/useAttachments";
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch } from "base-ui/platform";
 import { MediaKind, mediaKind } from "hero-next/chat";
 import { CheckIcon, FileTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -12,7 +12,7 @@ import { acceptOfKinds, deleteMedia, listMedia, Media, uploadMedia } from "./api
 /** Uploads the picked files to the media library and attaches them to the next message. */
 export function useUploadMedia() {
   const t = useTranslations();
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
 
   return useCallback(
     async (files: FileList | File[]) => {
@@ -22,7 +22,7 @@ export function useUploadMedia() {
         picked.map(async (file) => {
           setUploading(1);
           try {
-            const media = await uploadMedia(baseUrl, file);
+            const media = await uploadMedia(request, file);
             add({ id: media.id, url: media.url, mediaType: media.media_type, name: media.name ?? file.name });
           } catch (err) {
             toast.danger(t("chat.uploadFailed", { name: file.name }), {
@@ -34,7 +34,7 @@ export function useUploadMedia() {
         }),
       );
     },
-    [baseUrl, t],
+    [request, t],
   );
 }
 
@@ -129,7 +129,7 @@ export function MediaLibraryModal({
   kinds: readonly MediaKind[];
 }) {
   const t = useTranslations();
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
   const attachments = useAttachments((s) => s.attachments);
   const { add, remove } = useAttachments.getState();
   const toggle = (media: Media) => {
@@ -150,7 +150,7 @@ export function MediaLibraryModal({
     async (from: number) => {
       setLoading(true);
       try {
-        const page = await listMedia(baseUrl, from, { kinds: kindFilter.split(",") as MediaKind[] });
+        const page = await listMedia(request, from, { kinds: kindFilter.split(",") as MediaKind[] });
         setItems((current) => [...current, ...page.items]);
         setNext(page.next);
       } catch (err) {
@@ -161,7 +161,7 @@ export function MediaLibraryModal({
         setLoading(false);
       }
     },
-    [baseUrl, t, kindFilter],
+    [request, t, kindFilter],
   );
 
   useEffect(() => {
@@ -171,7 +171,7 @@ export function MediaLibraryModal({
 
     // The state is set in the callbacks only, never while the effect runs.
     let current = true;
-    listMedia(baseUrl, 0, { kinds: kindFilter.split(",") as MediaKind[] })
+    listMedia(request, 0, { kinds: kindFilter.split(",") as MediaKind[] })
       .then((page) => {
         if (current) {
           setItems(page.items);
@@ -192,11 +192,11 @@ export function MediaLibraryModal({
     return () => {
       current = false;
     };
-  }, [isOpen, baseUrl, t, kindFilter]);
+  }, [isOpen, request, t, kindFilter]);
 
   const handleDelete = async (media: Media) => {
     try {
-      await deleteMedia(baseUrl, media.id);
+      await deleteMedia(request, media.id);
       remove(media.id);
       setItems((current) => current.filter((item) => item.id !== media.id));
     } catch (err) {

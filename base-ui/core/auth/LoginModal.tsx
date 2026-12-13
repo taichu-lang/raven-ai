@@ -1,9 +1,8 @@
 "use client";
 
 import { Modal, Tabs } from "@heroui/react";
-import { useAuth, useAuthExt } from "base-ui/hooks/useAuth";
+import { useAuth, useSessionGuard } from "base-ui/hooks/useAuth";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
 import { AuthMethod } from "../types/profile";
 import { AccountLoginForm } from "./AccountLoginForm";
 import { FeatureCarousel } from "./FeatureCarousel";
@@ -13,12 +12,7 @@ import { WechatLoginPanel } from "./WechatLoginPanel";
 export function LoginModal() {
   const t = useTranslations();
   const { isModalOpen, toggleAuthModal, method, setMethod } = useAuth();
-  const { restore } = useAuthExt();
-
-  useEffect(() => {
-    // The persisted profile is already shown, verify the session with the backend.
-    void restore();
-  }, [restore]);
+  useSessionGuard();
 
   return (
     <Modal.Backdrop

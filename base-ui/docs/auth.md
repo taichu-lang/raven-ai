@@ -27,8 +27,8 @@ interface TokenStore {
 
 | 位置 | 作用 |
 |---|---|
-| `base-ui/core/hooks/useAuth.tsx` | `useAuth` store(`user`、`status`、persist)和 `useAuthExt`(`login` / `logout` / `restore`) |
-| `base-ui/core/auth/AuthBootstrap.tsx` | 应用挂载时调用一次 `restore()` |
+| `base-ui/core/hooks/useAuth.tsx` | `useAuth` store(`user`、`status`、persist)、`useAuthExt`(`login` / `logout`)和 `useSessionGuard`(恢复登录态、处理会话失效) |
+| `base-ui/core/auth/LoginModal.tsx` | 挂载 `useSessionGuard()` |
 | `base-ui/platform/token.ts` | `TokenStore` 接口与 `noopTokenStore` |
 | `web/platform/token.ts` | `cookieTokenStore`,调用 Server Action |
 | `web/app/actions/session.ts` | Server Action:`storeSession` / `clearSession` |
@@ -74,14 +74,14 @@ LoginForm → useAuthExt.login(req)
 
 ## 5. 登录态恢复(刷新 / 重启后)
 
-`AuthBootstrap` 在客户端挂载时调用 `restore()`:
+`LoginModal` 挂载的 `useSessionGuard()` 在客户端挂载时恢复登录态:
 
 ```
 token = await tokenStore.get()
 桌面且 token 为空 → setAnonymous()
 GET {baseUrl}/api/v1/auth/me   (桌面带 Authorization 头;Web 由 cookie 经代理路由转成该头)
   200 → setUser(user)           // authenticated
-  401 → tokenStore.clear() + setAnonymous()
+  401 → setAnonymous()          // token 已由平台 fetch 清除
   其他失败 → setAnonymous()     // 不清 token,它可能仍然有效
 ```
 
@@ -92,7 +92,7 @@ GET {baseUrl}/api/v1/auth/me   (桌面带 Authorization 头;Web 由 cookie 经�
 
 `useAuth` 使用 zustand `persist`,key 为 `raven-auth`,只持久化 `user`(`partialize`),**`status` 不持久化**。
 
-- 刷新后先用持久化的 `user` 渲染头像和用户名,避免空白;`status` 仍为 `unknown`,等 `restore()` 校验后才变为 `authenticated`。
+- 刷新后先用持久化的 `user` 渲染头像和用户名,避免空白;`status` 仍为 `unknown`,等 `useSessionGuard()` 校验后才变为 `authenticated`。
 - localStorage 是同步存储,zustand 创建时即完成 hydration。`useSyncExternalStore` 在水合期用 `getInitialState()`(与服务端一致),随后立刻用持久化数据重渲染,**不会产生 hydration 警告**,不需要 `skipHydration`。
 - 因此 **`user` 有值 ≠ 已登录**。需要判断权限时,必须用 `status === "authenticated"`。
 - 持久化内容包含 `name` / `email`,同源脚本可读。不含 token。

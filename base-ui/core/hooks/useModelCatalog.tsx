@@ -1,6 +1,6 @@
 "use client";
 
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch } from "base-ui/platform";
 import { ModelCatalog, groupModelsByFamily, groupModelsByLab } from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
 
@@ -12,7 +12,7 @@ export function isImageModel(model: ModelCatalog): boolean {
 }
 
 export function useModelCatalog(kind: ModelKind = "text") {
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
   const [models, setModels] = useState<ModelCatalog[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -20,9 +20,14 @@ export function useModelCatalog(kind: ModelKind = "text") {
     const controller = new AbortController();
     const load = async () => {
       try {
-        const client = await fetch(`${baseUrl}/api/v1/models`, {
+        const client = await request("/api/v1/models", {
           signal: controller.signal,
         });
+        // A rejected token (ex: revoked) is answered with a 401 error object, not a model list.
+        if (!client.ok) {
+          setModels([]);
+          return;
+        }
         const response = (await client.json()) as ModelCatalog[];
         setModels(response);
       } catch (error) {
@@ -36,7 +41,7 @@ export function useModelCatalog(kind: ModelKind = "text") {
     };
     load();
     return () => controller.abort();
-  }, [baseUrl]);
+  }, [request]);
 
   const filtered = useMemo(() => models.filter((m) => isImageModel(m) === (kind === "image")), [models, kind]);
   const groups = useMemo(() => groupModelsByFamily(filtered), [filtered]);

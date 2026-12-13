@@ -1,10 +1,11 @@
-import { AnnotationListView } from "base-ui/chat";
+import { LoginModal } from "base-ui/auth";
+import { AppShell } from "base-ui/layout";
 
 export default function AgentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full w-full">
-      <div className="flex-1">{children}</div>
-      <AnnotationListView />
-    </div>
+    <>
+      <AppShell>{children}</AppShell>
+      <LoginModal />
+    </>
   );
 }

@@ -4,7 +4,7 @@ import { Composer, getConversation } from "base-ui/chat";
 import { useConversationMutations } from "base-ui/hooks/useConversationMutations";
 import { useDraftMessage } from "base-ui/hooks/useDraftMessage";
 import { useEventSource } from "base-ui/hooks/useEventSource";
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch, useRavenPlatform } from "base-ui/platform";
 import { ChatTurnList, ChatTurnListHandler, ScrollBottomButton } from "hero-next/blocks/chat";
 import { useChatViewActions } from "hero-next/chat";
 import { useTranslations } from "next-intl";
@@ -19,6 +19,7 @@ export function ChatPageContent({ slug }: { slug: string }) {
   const { setConversation } = useConversationMutations();
   const { hydrate, setLoading } = useChatViewActions();
   const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
 
   // The conversation that this page instance has already initialized. React invokes mount effects
   // twice in development, and the first invocation clears the draft, so without this guard the
@@ -32,7 +33,7 @@ export function ChatPageContent({ slug }: { slug: string }) {
   const fetchConversation = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await getConversation(baseUrl, slug);
+      const response = await getConversation(request, slug);
       if (response) {
         setConversation(response);
         hydrate(response.turns);
@@ -40,7 +41,7 @@ export function ChatPageContent({ slug }: { slug: string }) {
     } finally {
       setLoading(false);
     }
-  }, [setLoading, baseUrl, setConversation, hydrate, slug]);
+  }, [setLoading, request, setConversation, hydrate, slug]);
 
   useEffect(() => {
     if (initializedRef.current === slug) {

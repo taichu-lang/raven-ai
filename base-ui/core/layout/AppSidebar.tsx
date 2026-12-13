@@ -5,7 +5,7 @@ import { useAuth, useAuthExt, useAuthHydrated } from "base-ui/hooks/useAuth";
 import { useConversationScroller } from "base-ui/hooks/useConversationMutations";
 import { useGenerativeMode } from "base-ui/hooks/useGenerativeMode";
 import { usePreference } from "base-ui/hooks/usePreference";
-import { useRavenPlatform } from "base-ui/platform";
+import { useFetch, useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
 import { getUserName } from "base-ui/types/profile";
 import { usePathname, useRouter } from "hero-next/i18n/navigation";
@@ -361,7 +361,8 @@ function Body() {
   const t = useTranslations();
   const ref = useRef<InfiniteScrollViewHandle | null>(null);
   const { setScrollRef } = useConversationScroller();
-  const { baseUrl, conversationRouter } = useRavenPlatform();
+  const { conversationRouter } = useRavenPlatform();
+  const request = useFetch();
   const status = useAuth((s) => s.status);
 
   useEffect(() => {
@@ -403,14 +404,15 @@ function Body() {
             return conversation.id.toString();
           },
           fetch: async ({ after, limit, signal }) => {
-            // Read at call time rather than from the render closure, so a refresh always sees the latest status.
-            // `unknown` is skipped too: the session is verified shortly, and the effect above reloads afterwards.
+            // Read at call time rather than from the render closure, so a refresh always sees the latest
+            // status. `unknown` is skipped too: the session is verified shortly, and the effect above reloads
+            // afterwards.
             if (useAuth.getState().status !== "authenticated") {
               return [];
             }
 
             const from = after ? Number(after) : 0;
-            return await getConversations(baseUrl, from, limit, signal);
+            return await getConversations(request, from, limit, signal);
           },
           collapsible: true,
           showWhenEmpty: false,
