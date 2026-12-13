@@ -1,9 +1,9 @@
 "use client";
 
 import { Chip, toast } from "@heroui/react";
-import { attachmentsRequest, takeAttachments, useAttachments } from "base-ui/hooks/useAttachments";
+import { takeAttachmentIDs, useAttachments } from "base-ui/hooks/useAttachments";
 import { useDraftMessage } from "base-ui/hooks/useDraftMessage";
-import { useEventSource } from "base-ui/hooks/useEventSource";
+import { useEventSource, type ImageParams } from "base-ui/hooks/useEventSource";
 import { useRavenPlatform } from "base-ui/platform";
 import {
   ChatComposer,
@@ -80,9 +80,10 @@ function NotificationDrawer({ url }: { url: string }) {
 }
 
 function ComposerFootActions() {
+  const kind = useGenerativeMode((s) => s.kind);
   return (
     <>
-      <ActionSelector />
+      <ActionSelector kind={kind} />
       <ImageModeActions />
     </>
   );
@@ -91,11 +92,8 @@ function ComposerFootActions() {
 /** The image model takes at most 6 images: the edited image and 5 references. */
 const MAX_EDIT_REFERENCES = 5;
 
-/** The image edit fields of a request, without the prompt and the reference images. */
-export interface ImageEditRequest {
-  primary_image: string;
-  mask_image?: string;
-}
+/** The image edit params of a request, without the prompt and the reference images. */
+export type ImageEditRequest = Pick<ImageParams, "primary" | "mask">;
 
 /**
  * Turns the composer into the composer of an image edit: the attachments are the reference images, and the
@@ -146,6 +144,14 @@ export function Composer({
   const { clearSelections } = useChatViewActions();
   const placeholder = usePlaceholder();
   const disabled = loading || status !== "idle";
+  const editing = edit !== undefined;
+
+  // The image edit takes images only as references, so the attached documents are dropped as it opens.
+  React.useEffect(() => {
+    if (editing) {
+      useAttachments.getState().removeNonImages();
+    }
+  }, [editing]);
 
   if (edit) {
     // The prompt is sent as typed: the image model takes no skills. The aspect ratio is left out, so the edit
@@ -156,12 +162,16 @@ export function Composer({
         return false;
       }
 
-      const fields = await edit.prepare();
-      if (!fields) {
+      const params = await edit.prepare();
+      if (!params) {
         return false;
       }
 
-      sendChatMessage({ text, ...fields, ...attachmentsRequest(takeAttachments()) }, url, onTurnStarted);
+      sendChatMessage(
+        { prompt: text, image_params: params, attachments: takeAttachmentIDs() },
+        url,
+        onTurnStarted,
+      );
       return true;
     };
 
@@ -171,7 +181,8 @@ export function Composer({
         input={{ placeholder: t("chat.imageEdit.prompt") }}
         drawer={<NotificationDrawer url={url} />}
         headerActions={<AttachmentList />}
-        footActions={<ActionSelector attachmentsOnly />}
+        // An image edit runs the image model whatever the mode.
+        footActions={<ActionSelector kind="image" />}
         footContext={<ModelSelector kind="image" />}
         disabled={disabled || edit.disabled}
       />
@@ -182,13 +193,12 @@ export function Composer({
     sendChatMessage(
       {
         // markdown inline each skill as `<skill>` xml, same as the draft (first message) path.
-        text: markdown,
-        ...attachmentsRequest(takeAttachments()),
-        metadata: {
+        prompt: markdown,
+        attachments: takeAttachmentIDs(),
+        ...buildGenerativeParam({
           skills,
           selections: selections.length > 0 ? selections : undefined,
-          ...buildGenerativeParam(),
-        },
+        }),
       },
       url,
       onTurnStarted,
@@ -223,10 +233,11 @@ export function DraftComposer() {
     const cid = uuid();
     setDraft({
       conversationID: cid,
-      content: markdown,
-      // skills,
-      param: buildGenerativeParam(),
-      attachments: takeAttachments(),
+      request: {
+        prompt: markdown,
+        attachments: takeAttachmentIDs(),
+        ...buildGenerativeParam({ skills }),
+      },
     });
     router.push(conversationRouter(cid));
   };

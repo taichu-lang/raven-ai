@@ -31,7 +31,8 @@ export type ProviderPatch = Partial<Omit<ProviderInput, "api_key">> & {
   enabled?: boolean;
 };
 
-// Returns null on a network failure, otherwise the backend response. The caller inspects `code` to know the outcome.
+// Returns null on a network failure, otherwise the backend response. The caller inspects `code` to know the
+// outcome.
 export async function getProviders(
   server: string,
   token: string | null,

@@ -5,5 +5,6 @@ import { useParams } from "next/navigation";
 
 export default function ChatPage() {
   const { slug } = useParams<{ slug: string }>();
+
   return <ChatPageContent slug={slug} />;
 }

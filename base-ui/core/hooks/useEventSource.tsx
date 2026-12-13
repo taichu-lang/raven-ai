@@ -17,7 +17,6 @@ import { absolutizeMedia } from "../chat/api";
 import { useConversationMutations } from "./useConversationMutations";
 import { useGenerativeMode } from "./useGenerativeMode";
 import { ModelKind } from "./useModelCatalog";
-import { usePreference } from "./usePreference";
 
 // One turn represents one conversation round, beginning with a user message.
 // One turn consists of one or more iterations, ex: llm -> function -> llm.
@@ -34,12 +33,21 @@ const EventType = {
   HumanInLoop: "runtime.hitl",
 } as const;
 
-interface ChatRequestMeta {
+// The params of a text turn; the image model takes none.
+export interface TextParams {
   skills?: Skill[];
   // Text picked from earlier assistant messages, as extra context for this message.
   selections?: string[];
-  // Only read in image mode.
+}
+
+// The params of an image turn.
+export interface ImageParams {
   aspect_ratio?: ImageAspectRatio;
+  // The media id of the image to edit. The mask applies to it, so it is kept apart from the attachments.
+  primary?: string;
+  // The media id of a png of the primary image's size, whose transparent pixels mark the region to edit.
+  // Without it the whole image is edited.
+  mask?: string;
 }
 
 // The user's answers to a pending question tool call.
@@ -51,23 +59,24 @@ interface Resumption {
   answers: Record<string, string>;
 }
 
-// A request either starts a new turn (text) or resumes a turn paused by human-in-the-loop (resume).
-interface ChatRequest {
+// A request either starts a new turn (text) or resumes a turn paused by human-in-the-loop (resume). The
+// prompt, the model and the attachments are common to both kinds; text_params is read only in a text turn and
+// image_params only in an image turn.
+export interface ChatRequest {
   kind: ModelKind;
   // The main model: the preferred chat model, or the preferred image model in image mode.
   model: string;
-  text?: string;
-  // Media of the media library attached to the message; the reference images of an image edit.
-  attachments?: { media_id: string }[];
-  // Image mode only: the media id of the image to edit. The mask applies to it, so it is kept apart from the
-  // attachments.
-  primary_image?: string;
-  // Image mode only: the media id of a png of the primary image's size, whose transparent pixels mark the
-  // region to edit. Without it the whole image is edited.
-  mask_image?: string;
-  metadata?: ChatRequestMeta;
+  prompt?: string;
+  // The media ids of the library media attached to the message; the reference images of an image edit.
+  attachments?: string[];
+  text_params?: TextParams;
+  image_params?: ImageParams;
   resume?: Resumption;
 }
+
+// A chat request as the composer builds it: the kind follows the generative mode, and the model the preference
+// of the kind, both are filled in when it is sent.
+export type ChatMessageRequest = Omit<ChatRequest, "model" | "kind">;
 
 interface TurnStartEventData {
   conversation_id: string;
@@ -90,8 +99,8 @@ export function useEventSource() {
     onConfirmation,
   } = useActiveTurnActions();
   const { onConversationCreated } = useConversationMutations();
-  const chatModel = usePreference((s) => s.model);
-  const imageModel = usePreference((s) => s.imageModel);
+  const textModel = useGenerativeMode((s) => s.textModel);
+  const imageModel = useGenerativeMode((s) => s.imageModel);
   const mode = useGenerativeMode((s) => s.kind);
   const { baseUrl } = useRavenPlatform();
   const parseMessage = (data: string) => absolutizeMedia([JSON.parse(data) as Message], baseUrl)[0];
@@ -118,9 +127,7 @@ export function useEventSource() {
   //   turn.end                 after the final iteration.
   //
   const sendChatMessage = async (
-    // The kind and the model are not passed: the kind follows the generative mode, and the model the preference
-    // of the kind.
-    request: Omit<ChatRequest, "model" | "kind">,
+    request: ChatMessageRequest,
     url: string,
     onTurnStarted?: (id: string) => void,
   ) => {
@@ -217,7 +224,7 @@ export function useEventSource() {
     // in-flight request, and the page's cancel button (cancelRequest) aborts this one through the same store.
     // beginRequest also dismisses a pending confirmation, which a resume request answers. An image edit always
     // runs the image model, whatever the mode of the composer.
-    const kind: ModelKind = request.primary_image ? "image" : mode;
+    const kind: ModelKind = request.image_params?.primary ? "image" : mode;
     const abort = beginRequest();
     try {
       await fetchEventSource(url, {
@@ -227,7 +234,7 @@ export function useEventSource() {
           ...request,
           kind,
           // Image mode runs the image model, chat mode the chat model; null lets the server pick its default.
-          model: kind === "image" ? imageModel : chatModel,
+          model: kind === "image" ? imageModel : textModel,
         }),
         signal: abort.signal,
         onmessage(ev) {

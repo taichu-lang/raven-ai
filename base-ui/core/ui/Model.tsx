@@ -6,10 +6,10 @@ import { OpenAIIcon } from "hero-next/icons/OpenAI";
 import { QwenIcon } from "hero-next/icons/Qwen";
 import { TencentIcon } from "hero-next/icons/Tencent";
 import { ZaiIcon } from "hero-next/icons/Zai";
-import { ModelPublisher } from "../types/models";
+import { ModelLab } from "../types/models";
 
-export function ModelIcon({ publisher, className }: { publisher: ModelPublisher; className?: string }) {
-  switch (publisher) {
+export function ModelIcon({ lab, className }: { lab: ModelLab; className?: string }) {
+  switch (lab) {
     case "anthropic":
       return <AnthropicIcon className={className} />;
     case "google":

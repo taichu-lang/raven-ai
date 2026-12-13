@@ -1,9 +1,11 @@
+import { mediaKind } from "hero-next/chat";
 import { create } from "zustand";
 
 /** A media of the library attached to the next message, with its url for the preview. */
 export interface Attachment {
   id: string;
   url: string;
+  mediaType: string;
   name?: string;
 }
 
@@ -22,6 +24,8 @@ interface AttachmentsValue {
   add: (attachment: Attachment) => void;
   remove: (id: string) => void;
   clear: () => void;
+  // Drops the documents, ex: as the image mode, which takes images only, is entered.
+  removeNonImages: () => void;
   setUploading: (delta: number) => void;
 }
 
@@ -45,18 +49,18 @@ export const useAttachments = create<AttachmentsValue>((set) => ({
     set({ attachments: [] });
   },
 
+  removeNonImages: () => {
+    set((s) => ({ attachments: s.attachments.filter((a) => mediaKind(a.mediaType) === "image") }));
+  },
+
   setUploading: (delta) => {
     set((s) => ({ uploading: Math.max(0, s.uploading + delta) }));
   },
 }));
 
-/** Takes the attachments for a request and empties the composer. */
-export function takeAttachments(): Attachment[] {
+/** Takes the media ids of the attachments for a request and empties the composer. */
+export function takeAttachmentIDs(): string[] {
   const { attachments, clear } = useAttachments.getState();
   clear();
-  return attachments;
-}
-
-export function attachmentsRequest(attachments: Attachment[]): { attachments?: { media_id: string }[] } {
-  return attachments.length > 0 ? { attachments: attachments.map((a) => ({ media_id: a.id })) } : {};
+  return attachments.map((a) => a.id);
 }

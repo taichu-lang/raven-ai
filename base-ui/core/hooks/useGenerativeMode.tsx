@@ -1,5 +1,8 @@
-import { ImageAspectRatio, Skill } from "hero-next/chat";
+import { ImageAspectRatio } from "hero-next/chat";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { useAttachments } from "./useAttachments";
+import type { ChatRequest, TextParams } from "./useEventSource";
 import { ModelKind } from "./useModelCatalog";
 
 /**
@@ -7,50 +10,80 @@ import { ModelKind } from "./useModelCatalog";
  * creates or edits an image. Chat, the message goes to the chat model, which can still look at the images or
  * create one with the image tool.
  *
- * The kind is not reset after a message is sent, so the user can keep refining the image ("make the sky purple")
- * and leave the mode explicitly to talk about the result. It lives in a global store so that it survives the
- * landing page -> conversation page navigation of the first message.
+ * The kind is not reset after a message is sent, so the user can keep refining the image ("make the sky
+ * purple") and leave the mode explicitly to talk about the result. It lives in a global store so that it
+ * survives the landing page -> conversation page navigation of the first message.
+ *
+ * The model of each kind is the main model of a turn of that kind. Only the models are persisted: the kind and
+ * the aspect ratio belong to the session.
  */
 interface GenerativeModeValue {
   kind: ModelKind;
   aspectRatio: ImageAspectRatio;
+  // Selected chat model id, null means "auto".
+  textModel: string | null;
+  // Selected image model id, null means the server default. It runs the image mode and the image tool.
+  imageModel: string | null;
 
   setMode: (kind: ModelKind) => void;
   setAspectRatio: (ratio: ImageAspectRatio) => void;
+  setTextModel: (model: string | null) => void;
+  setImageModel: (model: string | null) => void;
 }
 
-export const useGenerativeMode = create<GenerativeModeValue>((set) => ({
-  kind: "text",
-  aspectRatio: "1:1",
+export const useGenerativeMode = create<GenerativeModeValue>()(
+  persist(
+    (set) => ({
+      kind: "text",
+      aspectRatio: "1:1",
+      textModel: null,
+      imageModel: null,
 
-  setMode: (kind) => {
-    set({ kind });
-  },
+      setMode: (kind) => {
+        // The image model takes images only, so the attached documents are dropped as the mode is entered.
+        if (kind === "image") {
+          useAttachments.getState().removeNonImages();
+        }
 
-  setAspectRatio: (aspectRatio) => {
-    set({ aspectRatio });
-  },
-}));
+        set({ kind });
+      },
 
-interface ChatModelParam {
-  skills?: Skill[];
-}
+      setAspectRatio: (aspectRatio) => {
+        set({ aspectRatio });
+      },
 
-interface ImageModelParam {
-  aspect_ratio: ImageAspectRatio;
-}
+      setTextModel: (textModel) => {
+        set({ textModel });
+      },
 
-export type GenerativeParam = ChatModelParam | ImageModelParam;
+      setImageModel: (imageModel) => {
+        set({ imageModel });
+      },
+    }),
+    {
+      name: "raven-generative-mode",
+      storage: createJSONStorage(() => localStorage),
+      partialize: ({ textModel, imageModel }) => ({ textModel, imageModel }),
+      // Hydrated manually with the preference (see PreferenceSync in AppSidebar), so the server and client
+      // first render stay consistent.
+      skipHydration: true,
+    },
+  ),
+);
 
-// TODO(Leo)
-export function buildGenerativeParam(): GenerativeParam {
+/** The params of the current generative mode, as the fields of a chat request. */
+export type GenerativeParam = Pick<ChatRequest, "text_params" | "image_params">;
+
+/**
+ * Builds the params of the current mode. The text params are passed in, as they come from the composer; they
+ * are dropped in image mode, where the image model takes none.
+ */
+export function buildGenerativeParam(textParams: TextParams = {}): GenerativeParam {
   const { kind, aspectRatio } = useGenerativeMode.getState();
 
   if (kind === "text") {
-    return {};
+    return { text_params: textParams };
   }
 
-  return {
-    aspect_ratio: aspectRatio,
-  };
+  return { image_params: { aspect_ratio: aspectRatio } };
 }

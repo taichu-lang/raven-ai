@@ -1,6 +1,6 @@
 import { ApiResponse } from "base-ui/types/api";
 import { ConversationView } from "base-ui/types/chat";
-import { MediaContent, Message } from "hero-next/chat";
+import { MediaContent, MediaKind, Message } from "hero-next/chat";
 
 export async function getConversation(
   server: string,
@@ -29,6 +29,8 @@ export interface Media {
   size: number;
   width?: number;
   height?: number;
+  // The file name of an uploaded media.
+  name?: string;
   prompt?: string;
   origin_conversation_id?: string;
   // Signed url of the content, valid for a limited time; relative to the api server.
@@ -42,7 +44,10 @@ export interface MediaPage {
   next?: number;
 }
 
-/** Uploads an image to the media library; the same file uploaded twice returns the same media. */
+/**
+ * Uploads an image or a document (pdf, markdown) to the media library; the same file uploaded twice returns the
+ * same media.
+ */
 export async function uploadMedia(
   server: string,
   file: Blob,
@@ -63,8 +68,29 @@ export async function uploadMedia(
   return { ...response.data, url: absoluteURL(server, response.data.url) };
 }
 
-export async function listMedia(server: string, from = 0, limit = 24): Promise<MediaPage> {
-  const params = new URLSearchParams({ limit: String(limit) });
+// The file picker filter of each kind. Markdown is matched by its extension too, as browsers rarely know its
+// media type.
+const MEDIA_KIND_ACCEPT: Record<MediaKind, string[]> = {
+  image: ["image/png", "image/jpeg", "image/webp"],
+  pdf: ["application/pdf"],
+  text: ["text/markdown", ".md", ".markdown"],
+};
+
+/** The `accept` of a file input taking the kinds. */
+export function acceptOfKinds(kinds: readonly MediaKind[]): string {
+  return kinds.flatMap((kind) => MEDIA_KIND_ACCEPT[kind]).join(",");
+}
+
+/** Lists the media library, newest first; kinds keeps only the media of those kinds, none lists every kind. */
+export async function listMedia(
+  server: string,
+  from = 0,
+  options: { limit?: number; kinds?: readonly MediaKind[] } = {},
+): Promise<MediaPage> {
+  const params = new URLSearchParams({ limit: String(options.limit ?? 24) });
+  if (options.kinds && options.kinds.length > 0) {
+    params.set("kind", options.kinds.join(","));
+  }
   if (from > 0) {
     params.set("from", String(from));
   }

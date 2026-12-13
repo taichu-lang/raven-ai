@@ -1,6 +1,5 @@
 import { create } from "zustand";
-import type { Attachment } from "./useAttachments";
-import { GenerativeParam } from "./useGenerativeMode";
+import type { ChatMessageRequest } from "./useEventSource";
 
 /**
  * A message submitted on the landing page, waiting to be sent by the conversation page.
@@ -12,10 +11,9 @@ import { GenerativeParam } from "./useGenerativeMode";
  * conversation page's ChatContext, whose lifetime matches the request's.
  */
 interface DraftMessage {
-  content: string;
   conversationID: string;
-  param: GenerativeParam;
-  attachments?: Attachment[];
+  // Sent as is by the conversation page.
+  request: ChatMessageRequest;
 }
 
 interface DraftMessageValue {

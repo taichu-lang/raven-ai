@@ -81,7 +81,7 @@ function ImageEditorSession({ url, onTurnStarted }: { url: string; onTurnStarted
 
     setEdit({ since: turns.length, sending: true });
     clearMask();
-    return { primary_image: primary, mask_image: maskID };
+    return { primary, mask: maskID };
   };
 
   return (

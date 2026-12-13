@@ -1,8 +1,8 @@
 "use client";
 
 import { Dropdown, Label, Skeleton, Switch, Tooltip } from "@heroui/react";
+import { useGenerativeMode } from "base-ui/hooks/useGenerativeMode";
 import { ModelKind, useModelCatalog } from "base-ui/hooks/useModelCatalog";
-import { usePreference } from "base-ui/hooks/usePreference";
 import { ChatComposeButton } from "hero-next/chat";
 import { DropdownItemEnd } from "hero-next/layout";
 import { BoxIcon, ChevronRightIcon } from "lucide-react";
@@ -14,9 +14,9 @@ import { useTranslations } from "next-intl";
  */
 export function ModelSelector({ kind = "text" }: { kind?: ModelKind }) {
   const t = useTranslations();
-  const preference = usePreference();
-  const model = kind === "image" ? preference.imageModel : preference.model;
-  const setModel = kind === "image" ? preference.setImageModel : preference.setModel;
+  const mode = useGenerativeMode();
+  const model = kind === "image" ? mode.imageModel : mode.textModel;
+  const setModel = kind === "image" ? mode.setImageModel : mode.setTextModel;
   const title = kind === "image" ? t("chat.imageModelPreference") : t("chat.modelPreference");
   const { models, groups, loading } = useModelCatalog(kind);
   const selected = models.find((m) => m.id === model);

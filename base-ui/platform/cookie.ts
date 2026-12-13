@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "raven_session";
 
-// Local development usually runs on plain http, where a `Secure` cookie would be dropped by some browsers (ex: Safari).
-// Default to secure in production only; `COOKIE_SECURE` (`true`/`false`) overrides it explicitly.
+// Local development usually runs on plain http, where a `Secure` cookie would be dropped by some browsers (ex:
+// Safari). Default to secure in production only; `COOKIE_SECURE` (`true`/`false`) overrides it explicitly.
 function isSecure(): boolean {
   const override = process.env.COOKIE_SECURE;
   if (override === "true") return true;

@@ -5,8 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
-    console.log("server url is required.");
     return NextResponse.error();
   }
 
@@ -22,8 +22,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
-    console.log("server url is required.");
     return NextResponse.error();
   }
 

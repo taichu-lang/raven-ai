@@ -7,8 +7,8 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, { params }: Params) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
-    console.log("server url is required.");
     return NextResponse.error();
   }
 
@@ -25,8 +25,8 @@ export async function GET(request: NextRequest, { params }: Params) {
 
 export async function POST(request: NextRequest, { params }: Params) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
-    console.log("server url is required.");
     return NextResponse.error();
   }
 
@@ -44,8 +44,8 @@ export async function POST(request: NextRequest, { params }: Params) {
 
 export async function DELETE(request: NextRequest, { params }: Params) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
-    console.log("server url is required.");
     return NextResponse.error();
   }
 

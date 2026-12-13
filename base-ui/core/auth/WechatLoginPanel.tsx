@@ -33,8 +33,8 @@ export function WechatLoginPanel() {
   // or a push event for the ticket, which then calls login().
   useEffect(() => {
     if (status !== "scanned") return;
-    // const timer = setTimeout(() => void login({ method: "wechat", credential: { tiket } }), CONFIRM_DELAY_MS);
-    // return () => clearTimeout(timer);
+    // const timer = setTimeout(() => void login({ method: "wechat", credential: { tiket } }),
+    // CONFIRM_DELAY_MS); return () => clearTimeout(timer);
   }, [status, login]);
 
   const refresh = () => {

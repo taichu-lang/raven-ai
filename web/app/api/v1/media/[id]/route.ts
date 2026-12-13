@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 async function forward(method: "GET" | "DELETE", id: string) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
     return NextResponse.error();
   }
@@ -14,6 +15,7 @@ async function forward(method: "GET" | "DELETE", id: string) {
     method,
     headers: auth,
   });
+
   return NextResponse.json(await response.json(), { status: response.status });
 }
 

@@ -3,15 +3,14 @@
 import { Button, Modal, Skeleton, toast } from "@heroui/react";
 import { MAX_ATTACHMENTS, useAttachments } from "base-ui/hooks/useAttachments";
 import { useRavenPlatform } from "base-ui/platform";
-import { CheckIcon, Trash2Icon, XIcon } from "lucide-react";
+import { MediaKind, mediaKind } from "hero-next/chat";
+import { CheckIcon, FileTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { deleteMedia, listMedia, Media, uploadMedia } from "./api";
-
-const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
+import { acceptOfKinds, deleteMedia, listMedia, Media, uploadMedia } from "./api";
 
 /** Uploads the picked files to the media library and attaches them to the next message. */
-export function useUploadImages() {
+export function useUploadMedia() {
   const t = useTranslations();
   const { baseUrl } = useRavenPlatform();
 
@@ -24,7 +23,7 @@ export function useUploadImages() {
           setUploading(1);
           try {
             const media = await uploadMedia(baseUrl, file);
-            add({ id: media.id, url: media.url, name: file.name });
+            add({ id: media.id, url: media.url, mediaType: media.media_type, name: media.name ?? file.name });
           } catch (err) {
             toast.danger(t("chat.uploadFailed", { name: file.name }), {
               description: err instanceof Error ? err.message : undefined,
@@ -39,15 +38,17 @@ export function useUploadImages() {
   );
 }
 
-/** A hidden file input; the action selector clicks it through the returned id. */
-export function ImageFileInput({ id }: { id: string }) {
-  const upload = useUploadImages();
+/**
+ * A hidden file input taking the media of the kinds; the action selector clicks it through the returned id.
+ */
+export function MediaFileInput({ id, kinds }: { id: string; kinds: readonly MediaKind[] }) {
+  const upload = useUploadMedia();
 
   return (
     <input
       id={id}
       type="file"
-      accept={ACCEPTED_TYPES}
+      accept={acceptOfKinds(kinds)}
       multiple
       hidden
       onChange={(e) => {
@@ -75,10 +76,27 @@ export function AttachmentList() {
   return (
     <div className="flex flex-wrap gap-2">
       {attachments.map((attachment) => (
-        <div key={attachment.id} className="group relative size-14 overflow-hidden rounded-xl">
-          {/* Signed media url of an unknown size: next/image adds nothing. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={attachment.url} alt={attachment.name ?? ""} className="size-full object-cover" />
+        <div
+          key={attachment.id}
+          className={
+            mediaKind(attachment.mediaType) === "image"
+              ? "group relative size-14 overflow-hidden rounded-xl"
+              : "group bg-surface relative flex h-14 w-40 items-center gap-2 rounded-xl px-3"
+          }
+          title={attachment.name}
+        >
+          {mediaKind(attachment.mediaType) === "image" ? (
+            <>
+              {/* Signed media url of an unknown size: next/image adds nothing. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={attachment.url} alt={attachment.name ?? ""} className="size-full object-cover" />
+            </>
+          ) : (
+            <>
+              <FileTextIcon className="text-muted size-5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate pe-3 text-xs">{attachment.name}</span>
+            </>
+          )}
           <button
             type="button"
             aria-label={t("chat.removeAttachment")}
@@ -97,15 +115,18 @@ export function AttachmentList() {
 }
 
 /**
- * The media library: every image the user uploaded or generated, in any conversation. A click attaches the
- * image to the next message; the images can be deleted from the library too.
+ * The media library: every image and document the user uploaded or generated, in any conversation. A click
+ * attaches the media to the next message; the media can be deleted from the library too. Only the media of the
+ * kinds are listed, ex: the images in image mode.
  */
 export function MediaLibraryModal({
   isOpen,
   onOpenChange,
+  kinds,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
+  kinds: readonly MediaKind[];
 }) {
   const t = useTranslations();
   const { baseUrl } = useRavenPlatform();
@@ -115,19 +136,21 @@ export function MediaLibraryModal({
     if (attachments.some((a) => a.id === media.id)) {
       remove(media.id);
     } else {
-      add({ id: media.id, url: media.url, name: media.prompt });
+      add({ id: media.id, url: media.url, mediaType: media.media_type, name: media.name ?? media.prompt });
     }
   };
   const [items, setItems] = useState<Media[]>([]);
   const [next, setNext] = useState<number | undefined>(undefined);
   // The first page loads as the modal opens, so it starts loading.
   const [loading, setLoading] = useState(true);
+  // A string, so a new array of the same kinds does not reload the library.
+  const kindFilter = kinds.join(",");
 
   const loadMore = useCallback(
     async (from: number) => {
       setLoading(true);
       try {
-        const page = await listMedia(baseUrl, from);
+        const page = await listMedia(baseUrl, from, { kinds: kindFilter.split(",") as MediaKind[] });
         setItems((current) => [...current, ...page.items]);
         setNext(page.next);
       } catch (err) {
@@ -138,7 +161,7 @@ export function MediaLibraryModal({
         setLoading(false);
       }
     },
-    [baseUrl, t],
+    [baseUrl, t, kindFilter],
   );
 
   useEffect(() => {
@@ -148,7 +171,7 @@ export function MediaLibraryModal({
 
     // The state is set in the callbacks only, never while the effect runs.
     let current = true;
-    listMedia(baseUrl, 0)
+    listMedia(baseUrl, 0, { kinds: kindFilter.split(",") as MediaKind[] })
       .then((page) => {
         if (current) {
           setItems(page.items);
@@ -169,7 +192,7 @@ export function MediaLibraryModal({
     return () => {
       current = false;
     };
-  }, [isOpen, baseUrl, t]);
+  }, [isOpen, baseUrl, t, kindFilter]);
 
   const handleDelete = async (media: Media) => {
     try {
@@ -201,17 +224,26 @@ export function MediaLibraryModal({
                       <button
                         type="button"
                         className="size-full"
-                        title={media.prompt}
+                        title={media.name ?? media.prompt}
                         onClick={() => toggle(media)}
                       >
-                        {/* Signed media url of an unknown size: next/image adds nothing. */}
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={media.url}
-                          alt={media.prompt ?? ""}
-                          className="size-full object-cover"
-                          loading="lazy"
-                        />
+                        {mediaKind(media.media_type) === "image" ? (
+                          <>
+                            {/* Signed media url of an unknown size: next/image adds nothing. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={media.url}
+                              alt={media.prompt ?? ""}
+                              className="size-full object-cover"
+                              loading="lazy"
+                            />
+                          </>
+                        ) : (
+                          <span className="bg-surface flex size-full flex-col items-center justify-center gap-2 p-3">
+                            <FileTextIcon className="text-muted size-8" />
+                            <span className="line-clamp-2 text-center text-xs break-all">{media.name}</span>
+                          </span>
+                        )}
                       </button>
                       {attached && (
                         <span className="bg-accent text-accent-foreground absolute top-1.5 left-1.5 rounded-full p-0.5">

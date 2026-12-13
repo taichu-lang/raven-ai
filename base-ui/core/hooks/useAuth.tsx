@@ -14,8 +14,9 @@ interface AuthState {
   status: AuthStatus;
   method: AuthMethod;
   isModalOpen: boolean;
-  // `false` on the server and during the hydration render, `true` once the persisted state is applied on the client.
-  // Gate any UI that depends on the persisted `user` with it, otherwise the SSR html paints the logged-out state first.
+  // `false` on the server and during the hydration render, `true` once the persisted state is applied on the
+  // client. Gate any UI that depends on the persisted `user` with it, otherwise the SSR html paints the
+  // logged-out state first.
   hydrated: boolean;
 
   setHydrated: () => void;
@@ -26,10 +27,11 @@ interface AuthState {
   signOut: () => void;
 }
 
-// Only `user` is persisted, so the profile can be rendered right after a reload. `status` is deliberately not persisted:
-// it stays `unknown` until `restore` has verified the session with the backend.
-// The storage is synchronous, so zustand hydrates on creation. `useSyncExternalStore` renders `getInitialState()` while
-// hydrating (matches the server render), then re-renders with the persisted user right after, without a mismatch.
+// Only `user` is persisted, so the profile can be rendered right after a reload. `status` is deliberately not
+// persisted: it stays `unknown` until `restore` has verified the session with the backend. The storage is
+// synchronous, so zustand hydrates on creation. `useSyncExternalStore` renders `getInitialState()` while
+// hydrating (matches the server render), then re-renders with the persisted user right after, without a
+// mismatch.
 export const useAuth = create<AuthState>()(
   persist(
     (set) => ({
@@ -49,8 +51,9 @@ export const useAuth = create<AuthState>()(
     {
       name: "raven-auth",
       partialize: (state) => ({ user: state.user }),
-      // Never runs on the server (no storage). On the client it runs synchronously at creation, but React still renders
-      // `getInitialState()` (hydrated = false) for the hydration pass, so the flag flips only after hydration finishes.
+      // Never runs on the server (no storage). On the client it runs synchronously at creation, but React
+      // still renders `getInitialState()` (hydrated = false) for the hydration pass, so the flag flips only
+      // after hydration finishes.
       onRehydrateStorage: () => (state) => state?.setHydrated(),
     },
   ),

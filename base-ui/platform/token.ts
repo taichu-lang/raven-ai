@@ -6,8 +6,8 @@ export interface TokenStore {
   clear: () => Promise<void>;
 }
 
-// Used by platforms whose token is managed outside of the ui layer (ex: web keeps it in an HttpOnly cookie that is
-// written by the next.js server and attached to requests by the browser automatically).
+// Used by platforms whose token is managed outside of the ui layer (ex: web keeps it in an HttpOnly cookie
+// that is written by the next.js server and attached to requests by the browser automatically).
 export const noopTokenStore: TokenStore = {
   get: async () => null,
   set: async () => {},

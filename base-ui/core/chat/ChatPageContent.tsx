@@ -1,7 +1,6 @@
 "use client";
 
 import { Composer, getConversation } from "base-ui/chat";
-import { attachmentsRequest } from "base-ui/hooks/useAttachments";
 import { useConversationMutations } from "base-ui/hooks/useConversationMutations";
 import { useDraftMessage } from "base-ui/hooks/useDraftMessage";
 import { useEventSource } from "base-ui/hooks/useEventSource";
@@ -57,18 +56,7 @@ export function ChatPageContent({ slug }: { slug: string }) {
     // below works for the first turn even though it was submitted by another page's composer.
     if (message?.conversationID === slug) {
       clearDraft();
-      sendChatMessage(
-        {
-          text: message.content,
-          ...attachmentsRequest(message.attachments ?? []),
-          metadata: {
-            // skills: message.skills,
-            ...message.param,
-          },
-        },
-        `${baseUrl}/api/v1/chat/${slug}`,
-        handleTurnStarted,
-      );
+      sendChatMessage(message.request, `${baseUrl}/api/v1/chat/${slug}`, handleTurnStarted);
       return;
     }
 

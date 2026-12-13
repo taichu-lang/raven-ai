@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
     return NextResponse.error();
   }
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!upstream.ok) {
     const err = await upstream.text().catch(() => "server error");
     const event = `event: error\ndata: ${err}\n\n`;
+
     return new Response(event, {
       // We can not get the status code from fetchEventSource, so just be 200.
       status: 200,

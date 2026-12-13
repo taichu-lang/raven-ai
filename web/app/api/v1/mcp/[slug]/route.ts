@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const serverUrl = process.env.SERVER_URL;
+
   if (!serverUrl) {
     return NextResponse.error();
   }
@@ -20,5 +21,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   const data = await response.json();
+
   return NextResponse.json(data);
 }

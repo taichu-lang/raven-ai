@@ -6,6 +6,7 @@ import {
   ChatComposeButton,
   IMAGE_ASPECT_RATIOS,
   ImageAspectRatio,
+  MediaKind,
   Skill,
   useChatComposer,
 } from "hero-next/chat";
@@ -25,33 +26,46 @@ import {
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { useGenerativeMode } from "../hooks/useGenerativeMode";
-import { ImageFileInput, MediaLibraryModal } from "./Attachments";
+import { ModelKind } from "../hooks/useModelCatalog";
+import { MediaFileInput, MediaLibraryModal } from "./Attachments";
+
+// The media each kind of model takes. The image model takes images only.
+const MEDIA_KINDS: Record<ModelKind, readonly MediaKind[]> = {
+  text: ["image", "pdf", "text"],
+  image: ["image"],
+};
 
 const CREATE_IMAGE = "create-image";
 const UPLOAD_IMAGE = "upload-image";
 const MEDIA_LIBRARY = "media-library";
 
 /**
- * The actions of the composer: attach images, switch to the image mode, add skills. attachmentsOnly keeps the
- * attach actions, ex: for the reference images of an image edit.
+ * The actions of the composer for the kind of model the message runs. Text: attach images and documents,
+ * switch to the image mode, add skills. Image (the image mode, or an image edit whatever the mode): attach
+ * images only, as the image model takes no documents and no skills.
  */
-export function ActionSelector({ attachmentsOnly = false }: { attachmentsOnly?: boolean }) {
+export function ActionSelector({ kind }: { kind: ModelKind }) {
   const t = useTranslations();
   const { loadSkills, skills: allSkills } = useLoadSkills();
-  const skills = attachmentsOnly ? [] : allSkills;
+  const imageModel = kind === "image";
+  const skills = imageModel ? [] : allSkills;
   const { addSkill } = useChatComposer();
   const setMode = useGenerativeMode((s) => s.setMode);
+  const uploadLabel = imageModel ? t("chat.uploadImage") : t("chat.uploadFile");
   const fileInputID = useId();
   const [libraryOpen, setLibraryOpen] = useState(false);
 
+  // The image model takes no skills, so they are loaded for the text kind only.
   useEffect(() => {
-    loadSkills();
-  }, [loadSkills]);
+    if (!imageModel) {
+      loadSkills();
+    }
+  }, [loadSkills, imageModel]);
 
   return (
     <>
-      <ImageFileInput id={fileInputID} />
-      <MediaLibraryModal isOpen={libraryOpen} onOpenChange={setLibraryOpen} />
+      <MediaFileInput id={fileInputID} kinds={MEDIA_KINDS[kind]} />
+      <MediaLibraryModal isOpen={libraryOpen} onOpenChange={setLibraryOpen} kinds={MEDIA_KINDS[kind]} />
       <Dropdown>
         <ChatComposeButton>
           <PlusIcon className="text-muted size-5" />
@@ -68,15 +82,15 @@ export function ActionSelector({ attachmentsOnly = false }: { attachmentsOnly?: 
               }
             }}
           >
-            <Dropdown.Item id={UPLOAD_IMAGE} textValue={t("chat.uploadImage")}>
+            <Dropdown.Item id={UPLOAD_IMAGE} textValue={uploadLabel}>
               <PaperclipIcon className="text-muted size-4 shrink-0" />
-              <Label>{t("chat.uploadImage")}</Label>
+              <Label>{uploadLabel}</Label>
             </Dropdown.Item>
             <Dropdown.Item id={MEDIA_LIBRARY} textValue={t("chat.mediaLibrary")}>
               <ImagesIcon className="text-muted size-4 shrink-0" />
               <Label>{t("chat.mediaLibrary")}</Label>
             </Dropdown.Item>
-            {!attachmentsOnly && (
+            {!imageModel && (
               <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")}>
                 <ImageIcon className="text-muted size-4 shrink-0" />
                 <Label>{t("chat.createImage")}</Label>

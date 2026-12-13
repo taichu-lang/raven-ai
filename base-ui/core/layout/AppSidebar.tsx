@@ -3,6 +3,7 @@
 import { Avatar, Button, cn, Dropdown, Label, Header as MenuHeader, Separator } from "@heroui/react";
 import { useAuth, useAuthExt, useAuthHydrated } from "base-ui/hooks/useAuth";
 import { useConversationScroller } from "base-ui/hooks/useConversationMutations";
+import { useGenerativeMode } from "base-ui/hooks/useGenerativeMode";
 import { usePreference } from "base-ui/hooks/usePreference";
 import { useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
@@ -30,8 +31,8 @@ import { Logo } from "../ui/Logo";
 import { getConversations } from "./lib";
 
 /**
- * Restores the persisted preference on first load: rehydrates the store from
- * localStorage, then applies the saved theme. The saved locale is applied only
+ * Restores the persisted preference on first load: rehydrates the preference and
+ * the model choices from localStorage, then applies the saved theme. The saved locale is applied only
  * on desktop: static export has no middleware, so this is the only place that
  * can restore it. On web the middleware already remembers the locale via the
  * NEXT_LOCALE cookie, and an explicit locale in the URL (ex: a shared /en link)
@@ -50,7 +51,7 @@ function PreferenceSync() {
     synced.current = true;
 
     const restore = async () => {
-      await usePreference.persist.rehydrate();
+      await Promise.all([usePreference.persist.rehydrate(), useGenerativeMode.persist.rehydrate()]);
       const { locale: savedLocale, theme: savedTheme } = usePreference.getState();
       if (savedTheme) {
         setTheme(savedTheme);
