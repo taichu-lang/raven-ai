@@ -22,7 +22,10 @@ jobs:
             args: '--bundles appimage'
     runs-on: ${{ matrix.os }}
     steps:
+      # hero-next is a public git submodule; bun install fails without it on disk.
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: oven-sh/setup-bun@v2
 
