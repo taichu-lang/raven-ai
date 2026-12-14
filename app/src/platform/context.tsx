@@ -9,7 +9,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   return (
     <RavenPlatformProvider
       value={{
-        baseUrl: "http://localhost:8001",
+        // Inlined at build time from .env.development / .env.production.
+        baseUrl: process.env.NEXT_PUBLIC_SERVER_URL!,
         device: "desktop",
         skillsLoader: localSkillsLoader,
         tokenStore: keychainTokenStore,

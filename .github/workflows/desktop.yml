@@ -1,0 +1,77 @@
+name: desktop-release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            args: '--target aarch64-apple-darwin --bundles app,dmg'
+          - os: ubuntu-22.04
+            target: ''
+            args: '--bundles appimage'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: Install Linux dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      # v0.2.0 -> 0.2.0, written into tauri.conf.json (CI only, not committed)
+      - name: Sync version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          bun -e "
+            const f = 'app/src-tauri/tauri.conf.json';
+            const c = JSON.parse(await Bun.file(f).text());
+            c.version = '$VERSION';
+            await Bun.write(f, JSON.stringify(c, null, 2));
+          "
+          echo "version -> $VERSION"
+
+      - name: Check server URL
+        run: |
+          if [ -z "${{ vars.NEXT_PUBLIC_SERVER_URL }}" ]; then
+            echo "::error::Repository variable NEXT_PUBLIC_SERVER_URL is not set"
+            exit 1
+          fi
+
+      - run: bun install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Inlined into the static bundle by `next build`; overrides .env.production
+          NEXT_PUBLIC_SERVER_URL: ${{ vars.NEXT_PUBLIC_SERVER_URL }}
+        with:
+          projectPath: app
+          tauriScript: bun run tauri
+          args: ${{ matrix.args }}
+          tagName: ${{ github.ref_name }}
+          releaseName: 'raven-ai ${{ github.ref_name }}'
+          releaseDraft: true
+          prerelease: false

@@ -234,6 +234,9 @@ function ProfileDropdown() {
   const user = useAuth((s) => s.user);
   const { logout } = useAuthExt();
   const isMobile = useMobile();
+  // Navigate with the locale-aware router: a plain href such as "/settings" has no locale prefix, which web's
+  // proxy adds but the desktop app (static export, no middleware) cannot, so it would hit [locale]=settings.
+  const router = useRouter();
 
   if (!user) return null;
 
@@ -263,15 +266,17 @@ function ProfileDropdown() {
           selectionMode="single"
           onAction={(key) => {
             if (key === "signOut") logout();
+            else if (key === "profile") router.push("/profile");
+            else if (key === "settings") router.push("/settings");
           }}
         >
-          <Dropdown.Item href="/profile">
+          <Dropdown.Item id="profile">
             <User2Icon className="text-muted size-4 shrink-0" /> {t("sidebar.profile")}
           </Dropdown.Item>
           <Preferences />
           {/* The settings page is not adapted to mobile, so its entry is desktop only. */}
           {!isMobile && (
-            <Dropdown.Item href="/settings">
+            <Dropdown.Item id="settings">
               <SettingsIcon className="text-muted size-4 shrink-0" />
               {t("sidebar.settings")}
             </Dropdown.Item>
