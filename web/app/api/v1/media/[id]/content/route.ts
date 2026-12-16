@@ -12,11 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
-  const url = new URL(`${serverUrl}/api/v1/media/${encodeURIComponent(id)}/content`);
-
-  request.nextUrl.searchParams.forEach((value, key) => {
-    url.searchParams.set(key, value);
-  });
+  const url = new URL(`${serverUrl}/api/v1/media/${encodeURIComponent(id)}/content${request.nextUrl.search}`);
 
   const upstream = await fetch(url, { method: "GET" });
 

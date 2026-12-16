@@ -1,12 +1,12 @@
 "use client";
 
 import { AlertDialog, cn, Dropdown, Label, toast } from "@heroui/react";
-import { useRavenPlatform } from "base-ui/platform";
-import { ApiCodeOK } from "base-ui/types/api";
+import { useFetch } from "base-ui/platform";
 import { Loading } from "hero-next/effects";
 import { useRouter } from "hero-next/i18n/navigation";
 import { Button } from "hero-next/ui/Button";
 import { ChevronDownIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, PowerIcon, Trash2Icon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { deleteProvider, getProviders, ModelProvider, updateProvider } from "./lib";
 import { Title } from "./Title";
@@ -20,49 +20,30 @@ function ProviderRow({
   onUpdated: (provider: ModelProvider) => void;
   onDeleted: (id: number) => void;
 }) {
+  const t = useTranslations();
   const router = useRouter();
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
   const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const handleToggle = async () => {
     setPending(true);
-    try {
-      const response = await updateProvider(baseUrl, provider.id, { enabled: !provider.enabled });
-      if (!response) {
-        toast.danger("Network issue");
-        return;
-      }
-      if (response.code !== ApiCodeOK) {
-        toast.danger(response.message ?? "Failed to update provider");
-        return;
-      }
-
-      toast.success(provider.enabled ? "Provider disabled" : "Provider enabled");
-      onUpdated(response.data);
-    } finally {
-      setPending(false);
+    const result = await updateProvider(request, provider.id, { enabled: !provider.enabled });
+    setPending(false);
+    if (result.ok) {
+      toast.success(provider.enabled ? t("settings.providers.disabled") : t("settings.providers.enabled"));
+      onUpdated(result.data);
     }
   };
 
   const handleDelete = async () => {
     setPending(true);
-    try {
-      const response = await deleteProvider(baseUrl, provider.id);
-      if (!response) {
-        toast.danger("Network issue");
-        return;
-      }
-      if (response.code !== ApiCodeOK) {
-        toast.danger(response.message ?? "Failed to delete provider");
-        return;
-      }
-
-      toast.success("Provider deleted");
+    const result = await deleteProvider(request, provider.id);
+    setPending(false);
+    if (result.ok) {
+      toast.success(t("settings.providers.deleted"));
       onDeleted(provider.id);
-    } finally {
-      setPending(false);
     }
   };
 
@@ -78,13 +59,22 @@ function ProviderRow({
             />
             {provider.name}
           </p>
-          <span className="text-muted-foreground truncate text-xs">{provider.base_url}</span>
+          {provider.chat_url && (
+            <span className="text-muted-foreground truncate text-xs">
+              {t("settings.providers.text")} · {provider.chat_url}
+            </span>
+          )}
+          {provider.image_gen_url && (
+            <span className="text-muted-foreground truncate text-xs">
+              {t("settings.providers.image")} · {provider.image_gen_url}
+            </span>
+          )}
         </div>
         <Button
           isIconOnly
           size="sm"
           variant="ghost"
-          aria-label={expanded ? "Collapse models" : "Expand models"}
+          aria-label={expanded ? t("settings.providers.collapseModels") : t("settings.providers.expandModels")}
           aria-expanded={expanded}
           isDisabled={pending}
           onPress={() => setExpanded((value) => !value)}
@@ -92,7 +82,7 @@ function ProviderRow({
           <ChevronDownIcon className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </Button>
         <Dropdown>
-          <Button isIconOnly size="sm" variant="ghost" aria-label="Provider actions" isDisabled={pending}>
+          <Button isIconOnly size="sm" variant="ghost" aria-label={t("settings.providers.actions")} isDisabled={pending}>
             <MoreHorizontalIcon className="size-4" />
           </Button>
           <Dropdown.Popover placement="bottom end">
@@ -107,17 +97,20 @@ function ProviderRow({
                 }
               }}
             >
-              <Dropdown.Item id="edit" textValue="Edit">
+              <Dropdown.Item id="edit" textValue={t("settings.providers.edit")}>
                 <PencilIcon className="text-muted size-4 shrink-0" />
-                <Label>Edit</Label>
+                <Label>{t("settings.providers.edit")}</Label>
               </Dropdown.Item>
-              <Dropdown.Item id="toggle" textValue={provider.enabled ? "Disable" : "Enable"}>
+              <Dropdown.Item
+                id="toggle"
+                textValue={provider.enabled ? t("settings.providers.disable") : t("settings.providers.enable")}
+              >
                 <PowerIcon className="text-muted size-4 shrink-0" />
-                <Label>{provider.enabled ? "Disable" : "Enable"}</Label>
+                <Label>{provider.enabled ? t("settings.providers.disable") : t("settings.providers.enable")}</Label>
               </Dropdown.Item>
-              <Dropdown.Item id="delete" textValue="Delete" variant="danger">
+              <Dropdown.Item id="delete" textValue={t("settings.providers.delete")} variant="danger">
                 <Trash2Icon className="text-danger size-4 shrink-0" />
-                <Label>Delete</Label>
+                <Label>{t("settings.providers.delete")}</Label>
               </Dropdown.Item>
             </Dropdown.Menu>
           </Dropdown.Popover>
@@ -141,20 +134,22 @@ function ProviderRow({
             <AlertDialog.CloseTrigger />
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>Delete provider?</AlertDialog.Heading>
+              <AlertDialog.Heading>{t("settings.providers.deleteTitle")}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <p>
-                This will permanently delete <strong>{provider.name}</strong> and its models. This action cannot
-                be undone.
+                {t.rich("settings.providers.deleteConfirm", {
+                  name: provider.name,
+                  strong: (chunks) => <strong>{chunks}</strong>,
+                })}
               </p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button slot="close" variant="tertiary">
-                Cancel
+                {t("settings.cancel")}
               </Button>
               <Button slot="close" variant="danger" onPress={() => void handleDelete()}>
-                Delete
+                {t("settings.providers.delete")}
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>
@@ -165,46 +160,35 @@ function ProviderRow({
 }
 
 export function ProvidersPageContent() {
+  const t = useTranslations();
   const router = useRouter();
-  const { baseUrl, tokenStore } = useRavenPlatform();
+  const request = useFetch();
   const [providers, setProviders] = useState<ModelProvider[] | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
-      const token = await tokenStore.get();
-      const response = await getProviders(baseUrl, token, controller.signal);
-      if (controller.signal.aborted) {
-        return;
+      const result = await getProviders(request, { signal: controller.signal });
+      if (!controller.signal.aborted) {
+        setProviders(result.ok ? result.data : []);
       }
-      if (!response) {
-        toast.danger("Network issue");
-        setProviders([]);
-        return;
-      }
-      if (response.code !== ApiCodeOK) {
-        toast.danger(response.message ?? "Failed to load providers");
-        setProviders([]);
-        return;
-      }
-      setProviders(response.data);
     };
     void load();
     return () => controller.abort();
-  }, [baseUrl, tokenStore]);
+  }, [request]);
 
   return (
     <>
-      <Title title="Providers" subTitle="Customize your providers" />
+      <Title title={t("settings.providers.title")} subTitle={t("settings.providers.subtitle")} />
       <Button onClick={() => router.push("/settings/providers/customize")}>
         <PlusIcon className="size-4" />
-        Add Provider
+        {t("settings.providers.add")}
       </Button>
-      <p className="text-muted-foreground mt-8 mb-3 text-base">Connected providers</p>
+      <p className="text-muted-foreground mt-8 mb-3 text-base">{t("settings.providers.connected")}</p>
       {providers === null ? (
-        <Loading />
+        <Loading aria-label={t("settings.loading")} />
       ) : providers.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No providers added yet.</p>
+        <p className="text-muted-foreground text-sm">{t("settings.providers.empty")}</p>
       ) : (
         <div className="flex flex-col gap-3">
           {providers.map((provider) => (

@@ -1,53 +1,125 @@
 "use client";
 
-import { FieldError, Form, Input, InputGroup, Label, ListBox, Select, TextField, toast } from "@heroui/react";
-import { useRavenPlatform } from "base-ui/platform";
-import { ApiCodeOK } from "base-ui/types/api";
+import {
+  FieldError,
+  Form,
+  Header,
+  Input,
+  InputGroup,
+  Label,
+  ListBox,
+  Select,
+  Switch,
+  TextField,
+  toast,
+} from "@heroui/react";
+import { useFetch } from "base-ui/platform";
+import { groupModelsByLab, labNames, ModelCatalog, modelKind } from "base-ui/types/models";
 import { Loading } from "hero-next/effects";
 import { useRouter } from "hero-next/i18n/navigation";
 import { Button } from "hero-next/ui/Button";
 import { MinusIcon, PlusIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { createProvider, getProvider, ModelProvider, ProviderModel, updateProvider } from "./lib";
+import { createProvider, getCatalogs, getProvider, ModelProvider, ProviderModel, updateProvider } from "./lib";
 import { Title } from "./Title";
 
 const emptyModel = (): ProviderModel => ({ id: "", alias: "" });
 
+const rowsOf = (models: ProviderModel[]): ProviderModel[] =>
+  models.length > 0 ? models.map(({ id, alias }) => ({ id, alias: alias ?? "" })) : [emptyModel()];
+
+const filledModels = (models: ProviderModel[]): ProviderModel[] =>
+  models.filter((model) => model.id !== "").map(({ id, alias }) => ({ id, alias: alias.trim() }));
+
+/** Picks an allowed model; the ones in `taken` are used by the other rows. */
+function ModelSelect({
+  value,
+  catalogs,
+  taken,
+  onChange,
+}: {
+  value: string;
+  catalogs: ModelCatalog[];
+  taken: string[];
+  onChange: (id: string) => void;
+}) {
+  const t = useTranslations();
+  const groups = groupModelsByLab(catalogs.filter((model) => !taken.includes(model.id)));
+  // Keeps a stored model visible after it left the catalog.
+  const unknown = value !== "" && !catalogs.some((model) => model.id === value);
+
+  return (
+    <Select
+      className="min-w-0 flex-1"
+      aria-label={t("settings.providers.form.modelId")}
+      placeholder={t("settings.providers.form.modelPlaceholder")}
+      value={value || null}
+      onChange={(key) => onChange(key ? String(key) : "")}
+    >
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {unknown && (
+            <ListBox.Item id={value} textValue={value}>
+              {value}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          )}
+          {groups.map(([lab, models]) => (
+            <ListBox.Section key={lab}>
+              <Header>{labNames[lab] ?? lab}</Header>
+              {models.map((model) => (
+                <ListBox.Item key={model.id} id={model.id} textValue={model.id}>
+                  {model.id}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox.Section>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
 function Models({
   models,
+  catalogs,
   onChange,
 }: {
   models: ProviderModel[];
+  catalogs: ModelCatalog[];
   onChange: (models: ProviderModel[]) => void;
 }) {
+  const t = useTranslations();
   const update = (index: number, patch: Partial<ProviderModel>) => {
     onChange(models.map((model, i) => (i === index ? { ...model, ...patch } : model)));
   };
 
   return (
     <div className="flex w-full flex-col gap-2">
-      <Label>Models</Label>
+      <Label>{t("settings.providers.form.models")}</Label>
       <div className="flex flex-col gap-3">
         {models.map((model, index) => (
           <div key={index} className="flex w-full items-center gap-4">
+            <ModelSelect
+              value={model.id}
+              catalogs={catalogs}
+              taken={models.filter((_, i) => i !== index).map((other) => other.id)}
+              onChange={(id) => update(index, { id })}
+            />
             <InputGroup className="flex-1">
               <InputGroup.Prefix>
-                <p className="text-sm">ID</p>
-              </InputGroup.Prefix>
-              <InputGroup.Input
-                value={model.id}
-                onChange={(e) => update(index, { id: e.target.value })}
-                placeholder="deepseek-v4.1-flash"
-              />
-            </InputGroup>
-            <InputGroup className="flex-1">
-              <InputGroup.Prefix>
-                <p className="text-sm">Alias</p>
+                <p className="text-sm">{t("settings.providers.form.alias")}</p>
               </InputGroup.Prefix>
               <InputGroup.Input
                 value={model.alias}
                 onChange={(e) => update(index, { alias: e.target.value })}
-                placeholder="model id in provider"
+                placeholder={t("settings.providers.form.aliasPlaceholder")}
               />
             </InputGroup>
             {/* The first row adds a model, the following rows remove themselves. */}
@@ -56,7 +128,7 @@ function Models({
                 isIconOnly
                 type="button"
                 variant="ghost"
-                aria-label="Add model"
+                aria-label={t("settings.providers.form.addModel")}
                 onPress={() => onChange([...models, emptyModel()])}
                 size="sm"
               >
@@ -67,7 +139,7 @@ function Models({
                 isIconOnly
                 type="button"
                 variant="ghost"
-                aria-label="Remove model"
+                aria-label={t("settings.providers.form.removeModel")}
                 onPress={() => onChange(models.filter((_, i) => i !== index))}
                 size="sm"
               >
@@ -81,165 +153,232 @@ function Models({
   );
 }
 
+/** The endpoints and the models of one kind; the content is only rendered while the kind is enabled. */
+function KindSection({
+  title,
+  description,
+  enabled,
+  onEnabledChange,
+  children,
+}: {
+  title: string;
+  description: string;
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border-border flex w-full flex-col gap-4 rounded-xl border p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col">
+          <p className="font-medium">{title}</p>
+          <p className="text-muted-foreground text-xs">{description}</p>
+        </div>
+        <Switch size="sm" aria-label={title} isSelected={enabled} onChange={onEnabledChange}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
+        </Switch>
+      </div>
+      {enabled && children}
+    </section>
+  );
+}
+
 export function ProvidersCustomize({ providerId }: { providerId?: number }) {
+  const t = useTranslations();
   const router = useRouter();
-  const { baseUrl, tokenStore } = useRavenPlatform();
+  const request = useFetch();
   const [provider, setProvider] = useState<ModelProvider | null>(null);
-  const [loading, setLoading] = useState(providerId != null);
-  const [models, setModels] = useState<ProviderModel[]>([emptyModel()]);
+  const [catalogs, setCatalogs] = useState<ModelCatalog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [textEnabled, setTextEnabled] = useState(true);
+  const [imageEnabled, setImageEnabled] = useState(false);
+  const [textModels, setTextModels] = useState<ProviderModel[]>([emptyModel()]);
+  const [imageModels, setImageModels] = useState<ProviderModel[]>([emptyModel()]);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (providerId == null) {
-      return;
-    }
-
     const controller = new AbortController();
     const load = async () => {
-      const token = await tokenStore.get();
-      const response = await getProvider(baseUrl, providerId, token, controller.signal);
+      const [catalogsResult, providerResult] = await Promise.all([
+        getCatalogs(request, controller.signal),
+        providerId != null ? getProvider(request, providerId, controller.signal) : null,
+      ]);
       if (controller.signal.aborted) {
         return;
       }
-      if (!response || response.code !== ApiCodeOK) {
-        toast.danger(response?.message ?? "Failed to load provider");
-        setLoading(false);
-        return;
-      }
 
-      setProvider(response.data);
-      setModels(
-        response.data.models.length > 0
-          ? response.data.models.map((model) => ({ id: model.id, alias: model.alias ?? "" }))
-          : [emptyModel()],
-      );
+      const catalogs = catalogsResult.ok ? catalogsResult.data : [];
+      setCatalogs(catalogs);
+
+      if (providerResult?.ok) {
+        const loaded = providerResult.data;
+        // The stored list is flat, the kind of a model comes from its catalog entry.
+        const imageIds = new Set(catalogs.filter((model) => modelKind(model) === "image").map((model) => model.id));
+        setProvider(loaded);
+        setTextEnabled(loaded.chat_url !== "");
+        setImageEnabled(loaded.image_gen_url !== "");
+        setTextModels(rowsOf(loaded.models.filter((model) => !imageIds.has(model.id))));
+        setImageModels(rowsOf(loaded.models.filter((model) => imageIds.has(model.id))));
+      }
       setLoading(false);
     };
     void load();
     return () => controller.abort();
-  }, [baseUrl, providerId, tokenStore]);
+  }, [request, providerId]);
 
   const handleSubmit = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Rows left blank are ignored, but a provider without any model is useless.
-    const filled = models.filter((model) => model.id.trim() !== "");
-    if (filled.length === 0) {
-      toast.danger("Add at least one model");
+    if (!textEnabled && !imageEnabled) {
+      toast.danger(t("settings.providers.form.kindRequired"));
+      return;
+    }
+
+    // Rows left blank are ignored, but a kind without any model is useless.
+    const text = textEnabled ? filledModels(textModels) : [];
+    const image = imageEnabled ? filledModels(imageModels) : [];
+    if ((textEnabled && text.length === 0) || (imageEnabled && image.length === 0)) {
+      toast.danger(
+        textEnabled && text.length === 0
+          ? t("settings.providers.form.textModelRequired")
+          : t("settings.providers.form.imageModelRequired"),
+      );
       return;
     }
 
     const formData = new FormData(event.currentTarget);
-    const apiKey = String(formData.get("api_key") ?? "").trim();
+    const field = (name: string) => String(formData.get(name) ?? "").trim();
+    const apiKey = field("api_key");
+    // The fields of a disabled section are not rendered, so they are sent empty, which clears them.
     const input = {
-      name: String(formData.get("name") ?? "").trim(),
-      protocol: String(formData.get("protocol") ?? ""),
-      base_url: String(formData.get("base_url") ?? "").trim(),
-      models: filled.map((model) => ({
-        id: model.id.trim(),
-        alias: model.alias.trim(),
-      })),
+      name: field("name"),
+      protocol: field("protocol"),
+      chat_url: field("chat_url"),
+      image_gen_url: field("image_gen_url"),
+      image_edit_url: field("image_edit_url"),
+      models: [...text, ...image],
     };
 
     setPending(true);
-    try {
-      // Editing without a new key keeps the stored one, so only send it when the field was filled.
-      const response =
-        providerId != null
-          ? await updateProvider(baseUrl, providerId, { ...input, ...(apiKey ? { api_key: apiKey } : {}) })
-          : await createProvider(baseUrl, { ...input, api_key: apiKey });
+    // Editing without a new key keeps the stored one, so only send it when the field was filled.
+    const result =
+      providerId != null
+        ? await updateProvider(request, providerId, { ...input, ...(apiKey ? { api_key: apiKey } : {}) })
+        : await createProvider(request, { ...input, api_key: apiKey });
+    setPending(false);
 
-      if (!response) {
-        toast.danger("Network issue");
-        return;
-      }
-      if (response.code !== ApiCodeOK) {
-        toast.danger(
-          response.message ?? (providerId != null ? "Failed to update provider" : "Failed to create provider"),
-        );
-        return;
-      }
-
-      toast.success(providerId != null ? "Provider updated" : "Provider created");
+    if (result.ok) {
+      toast.success(providerId != null ? t("settings.providers.updated") : t("settings.providers.created"));
       router.push("/settings/providers");
-    } finally {
-      setPending(false);
     }
   };
 
-  if (providerId != null && loading) {
-    return <Loading />;
+  if (loading) {
+    return <Loading aria-label={t("settings.loading")} />;
   }
 
   // The form's default values must come from the loaded provider, so never render it before the fetch resolves.
   if (providerId != null && !provider) {
-    return <p className="text-muted-foreground text-sm">Failed to load provider.</p>;
+    return <p className="text-muted-foreground text-sm">{t("settings.providers.loadFailed")}</p>;
   }
 
   return (
     <>
       <Title
-        title={providerId != null ? "Edit Provider" : "Customize Provider"}
-        subTitle={providerId != null ? "Update your provider and models" : "Add your provider and pick models"}
+        title={providerId != null ? t("settings.providers.form.editTitle") : t("settings.providers.form.createTitle")}
+        subTitle={
+          providerId != null ? t("settings.providers.form.editSubtitle") : t("settings.providers.form.createSubtitle")
+        }
       />
       <Form className="flex w-full flex-col gap-4" onSubmit={handleSubmit}>
         <TextField isRequired name="name" defaultValue={provider?.name}>
-          <Label>Name</Label>
-          <Input placeholder="provider id" />
+          <Label>{t("settings.providers.form.name")}</Label>
+          <Input placeholder={t("settings.providers.form.namePlaceholder")} />
           <FieldError />
         </TextField>
-        <Select
-          isRequired
-          name="protocol"
-          defaultValue={provider?.protocol ?? "responses"}
-          placeholder="api protocol"
-        >
-          <Label>Protocol</Label>
-          <Select.Trigger>
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              <ListBox.Item id="responses" textValue="OpenAI Responses API">
-                OpenAI Responses API
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-              <ListBox.Item id="completion" textValue="OpenAI Completions API">
-                OpenAI Completions API
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-              <ListBox.Item id="claude" textValue="Claude Messages API">
-                Claude Messages API
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            </ListBox>
-          </Select.Popover>
-          <FieldError />
-        </Select>
         <TextField isRequired={providerId == null} name="api_key">
-          <Label>API Key</Label>
+          <Label>{t("settings.providers.form.apiKey")}</Label>
           <Input
             placeholder={
-              providerId != null
-                ? `leave blank to keep ${provider?.api_key_hint ?? "the current key"}`
-                : "api key"
+              providerId == null
+                ? t("settings.providers.form.apiKeyPlaceholder")
+                : provider?.api_key_hint
+                  ? t("settings.providers.form.apiKeyKeepHint", { hint: provider.api_key_hint })
+                  : t("settings.providers.form.apiKeyKeepCurrent")
             }
           />
           <FieldError />
         </TextField>
-        <TextField isRequired name="base_url" defaultValue={provider?.base_url}>
-          <Label>Base URL</Label>
-          <Input placeholder="https://api.deepseek.com/v1/responses" />
-          <FieldError />
-        </TextField>
-        <Models models={models} onChange={setModels} />
+        <KindSection
+          title={t("settings.providers.text")}
+          description={t("settings.providers.form.textDescription")}
+          enabled={textEnabled}
+          onEnabledChange={setTextEnabled}
+        >
+          <Select
+            isRequired
+            name="protocol"
+            defaultValue={provider?.protocol || "responses"}
+            placeholder={t("settings.providers.form.protocolPlaceholder")}
+          >
+            <Label>{t("settings.providers.form.protocol")}</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                <ListBox.Item id="responses" textValue="OpenAI Responses API">
+                  OpenAI Responses API
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+                <ListBox.Item id="claude" textValue="Claude Messages API">
+                  Claude Messages API
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              </ListBox>
+            </Select.Popover>
+            <FieldError />
+          </Select>
+          <TextField isRequired name="chat_url" defaultValue={provider?.chat_url}>
+            <Label>{t("settings.providers.form.chatUrl")}</Label>
+            <Input placeholder="https://api.deepseek.com/v1/responses" />
+            <FieldError />
+          </TextField>
+          <Models
+            models={textModels}
+            catalogs={catalogs.filter((model) => modelKind(model) === "text")}
+            onChange={setTextModels}
+          />
+        </KindSection>
+        <KindSection
+          title={t("settings.providers.image")}
+          description={t("settings.providers.form.imageDescription")}
+          enabled={imageEnabled}
+          onEnabledChange={setImageEnabled}
+        >
+          <TextField isRequired name="image_gen_url" defaultValue={provider?.image_gen_url}>
+            <Label>{t("settings.providers.form.imageGenUrl")}</Label>
+            <Input placeholder="https://api.openai.com/v1/images/generations" />
+            <FieldError />
+          </TextField>
+          <TextField isRequired name="image_edit_url" defaultValue={provider?.image_edit_url}>
+            <Label>{t("settings.providers.form.imageEditUrl")}</Label>
+            <Input placeholder="https://api.openai.com/v1/images/edits" />
+            <FieldError />
+          </TextField>
+          <Models models={imageModels} catalogs={catalogs.filter((model) => modelKind(model) === "image")} onChange={setImageModels} />
+        </KindSection>
         <div className="mt-4 flex gap-4">
           <Button variant="inverse" className="min-w-32" type="submit" isPending={pending}>
-            Save
+            {t("settings.save")}
           </Button>
           <Button className="min-w-32" variant="outline" onClick={() => router.back()} isDisabled={pending}>
-            Cancel
+            {t("settings.cancel")}
           </Button>
         </div>
       </Form>

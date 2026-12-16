@@ -48,6 +48,39 @@ export interface ModelCatalog {
   cost: ModelCost;
   protocols: string[];
   lab: ModelLab;
+  // Set when the model is served by a custom provider of the user. The same model id may be listed twice, by
+  // the platform and by a custom provider.
+  provider_id?: number;
+}
+
+/** A reference to a model; provider_id is set when it is served by a custom provider of the user. */
+export interface ModelRef {
+  model: string;
+  provider_id?: number;
+}
+
+export function modelRefOf(model: ModelCatalog): ModelRef {
+  return model.provider_id ? { model: model.id, provider_id: model.provider_id } : { model: model.id };
+}
+
+/** The unique key of a model in the list, as the id alone is not. */
+export function modelKey(model: ModelCatalog): string {
+  return `${model.provider_id ?? 0}:${model.id}`;
+}
+
+export function isSameModel(model: ModelCatalog, ref: ModelRef | null): boolean {
+  return ref !== null && model.id === ref.model && (model.provider_id ?? 0) === (ref.provider_id ?? 0);
+}
+
+/**
+ * The kind of models: chat models write text, image models create images.
+ * Extend the union when new kinds are added.
+ */
+export type ModelKind = "text" | "image";
+
+/** Derives the kind of a model from its output modalities. */
+export function modelKind(model: ModelCatalog): ModelKind {
+  return model.modalities?.output?.includes("image") ? "image" : "text";
 }
 
 export function groupModelsByFamily(models: ModelCatalog[]): [string, ModelCatalog[]][] {

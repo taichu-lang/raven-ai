@@ -70,7 +70,7 @@ LoginForm → useAuthExt.login(req)
 注意:
 
 - **Web 的 login 响应里包含 token**(因为要交给 `tokenStore.set`),所以 token 在登录的这一瞬间会经过浏览器 JS 内存。cookie 写入后不再暴露。不要在日志、监控或错误上报里记录 login 响应体。
-- `tokenStore.set` 失败(如 Linux 没有 Secret Service)目前会进入 `login` 的外层 `catch`,提示 "Network issue",此时 `user` 不会被设置。
+- `tokenStore.set` 失败(如 Linux 没有 Secret Service)时 `login` 会抛出异常,由登录表单通过 `useErrorToast` 提示 `errors.unknown`,此时 `user` 不会被设置。
 
 ## 5. 登录态恢复(刷新 / 重启后)
 

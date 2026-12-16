@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     signal: request.signal,
   });
 
-  return NextResponse.json(await response.json());
+  return NextResponse.json(await response.json(), { status: response.status });
 }
 
 export async function POST(request: NextRequest) {
@@ -35,5 +35,5 @@ export async function POST(request: NextRequest) {
     signal: request.signal,
   });
 
-  return NextResponse.json(await response.json());
+  return NextResponse.json(await response.json(), { status: response.status });
 }

@@ -2,6 +2,7 @@
 
 import { Button, Dropdown, Label, Tooltip } from "@heroui/react";
 import { useLoadSkills } from "base-ui/platform";
+import { ModelKind } from "base-ui/types/models";
 import {
   ChatComposeButton,
   IMAGE_ASPECT_RATIOS,
@@ -26,7 +27,6 @@ import {
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { useGenerativeMode } from "../hooks/useGenerativeMode";
-import { ModelKind } from "../hooks/useModelCatalog";
 import { MediaFileInput, MediaLibraryModal } from "./Attachments";
 
 // The media each kind of model takes. The image model takes images only.

@@ -1,6 +1,5 @@
 "use client";
 
-import { toast } from "@heroui/react";
 import { useFetch } from "base-ui/platform";
 import { ImageEditorComposerContext, ImageEditorDrawer } from "hero-next/blocks/chat";
 import { MediaContent, MediaID, Turn, useActiveTurn, useChatView, useImageEditor } from "hero-next/chat";
@@ -69,14 +68,11 @@ function ImageEditorSession({ url, onTurnStarted }: { url: string; onTurnStarted
     const mask = await buildMask();
     let maskID: string | undefined;
     if (mask) {
-      try {
-        maskID = (await uploadMedia(request, mask, { name: "mask.png", purpose: "mask" })).id;
-      } catch (err) {
-        toast.danger(t("chat.imageEdit.failed"), {
-          description: err instanceof Error ? err.message : undefined,
-        });
+      const uploaded = await uploadMedia(request, mask, { name: "mask.png", purpose: "mask" });
+      if (!uploaded.ok) {
         return null;
       }
+      maskID = uploaded.data.id;
     }
 
     setEdit({ since: turns.length, sending: true });

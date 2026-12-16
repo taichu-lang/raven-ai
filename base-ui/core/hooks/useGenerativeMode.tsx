@@ -1,9 +1,9 @@
+import { ModelKind, ModelRef } from "base-ui/types/models";
 import { ImageAspectRatio } from "hero-next/chat";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useAttachments } from "./useAttachments";
 import type { ChatRequest, TextParams } from "./useEventSource";
-import { ModelKind } from "./useModelCatalog";
 
 /**
  * The generative mode of the composer. While kind is 'image', the image model is the main model: every message
@@ -20,15 +20,15 @@ import { ModelKind } from "./useModelCatalog";
 interface GenerativeModeValue {
   kind: ModelKind;
   aspectRatio: ImageAspectRatio;
-  // Selected chat model id, null means "auto".
-  textModel: string | null;
-  // Selected image model id, null means the server default. It runs the image mode and the image tool.
-  imageModel: string | null;
+  // Selected chat model, null means "auto".
+  textModel: ModelRef | null;
+  // Selected image model, null means the server default. It runs the image mode and the image tool.
+  imageModel: ModelRef | null;
 
   setMode: (kind: ModelKind) => void;
   setAspectRatio: (ratio: ImageAspectRatio) => void;
-  setTextModel: (model: string | null) => void;
-  setImageModel: (model: string | null) => void;
+  setTextModel: (model: ModelRef | null) => void;
+  setImageModel: (model: ModelRef | null) => void;
 }
 
 export const useGenerativeMode = create<GenerativeModeValue>()(

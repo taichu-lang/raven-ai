@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type Key, type ReactNode, useEffect, useRef } from "react";
+import { saveReturnPath } from "../settings/returnPath";
 import { Logo } from "../ui/Logo";
 import { getConversations } from "./lib";
 
@@ -237,6 +238,13 @@ function ProfileDropdown() {
   // Navigate with the locale-aware router: a plain href such as "/settings" has no locale prefix, which web's
   // proxy adds but the desktop app (static export, no middleware) cannot, so it would hit [locale]=settings.
   const router = useRouter();
+  const pathname = usePathname();
+
+  const openSettings = () => {
+    // The desktop app keeps the conversation id in the query string, so the pathname alone is not enough.
+    saveReturnPath(pathname + window.location.search);
+    router.push("/settings");
+  };
 
   if (!user) return null;
 
@@ -267,7 +275,7 @@ function ProfileDropdown() {
           onAction={(key) => {
             if (key === "signOut") logout();
             else if (key === "profile") router.push("/profile");
-            else if (key === "settings") router.push("/settings");
+            else if (key === "settings") openSettings();
           }}
         >
           <Dropdown.Item id="profile">

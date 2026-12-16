@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Modal, Skeleton, toast } from "@heroui/react";
+import { Button, Modal, Skeleton } from "@heroui/react";
 import { MAX_ATTACHMENTS, useAttachments } from "base-ui/hooks/useAttachments";
 import { useFetch } from "base-ui/platform";
 import { MediaKind, mediaKind } from "hero-next/chat";
@@ -11,7 +11,6 @@ import { acceptOfKinds, deleteMedia, listMedia, Media, uploadMedia } from "./api
 
 /** Uploads the picked files to the media library and attaches them to the next message. */
 export function useUploadMedia() {
-  const t = useTranslations();
   const request = useFetch();
 
   return useCallback(
@@ -21,20 +20,16 @@ export function useUploadMedia() {
       await Promise.all(
         picked.map(async (file) => {
           setUploading(1);
-          try {
-            const media = await uploadMedia(request, file);
+          const result = await uploadMedia(request, file);
+          setUploading(-1);
+          if (result.ok) {
+            const media = result.data;
             add({ id: media.id, url: media.url, mediaType: media.media_type, name: media.name ?? file.name });
-          } catch (err) {
-            toast.danger(t("chat.uploadFailed", { name: file.name }), {
-              description: err instanceof Error ? err.message : undefined,
-            });
-          } finally {
-            setUploading(-1);
           }
         }),
       );
     },
-    [request, t],
+    [request],
   );
 }
 
@@ -149,19 +144,15 @@ export function MediaLibraryModal({
   const loadMore = useCallback(
     async (from: number) => {
       setLoading(true);
-      try {
-        const page = await listMedia(request, from, { kinds: kindFilter.split(",") as MediaKind[] });
+      const result = await listMedia(request, from, { kinds: kindFilter.split(",") as MediaKind[] });
+      setLoading(false);
+      if (result.ok) {
+        const page = result.data;
         setItems((current) => [...current, ...page.items]);
         setNext(page.next);
-      } catch (err) {
-        toast.danger(t("chat.mediaLibraryFailed"), {
-          description: err instanceof Error ? err.message : undefined,
-        });
-      } finally {
-        setLoading(false);
       }
     },
-    [request, t, kindFilter],
+    [request, kindFilter],
   );
 
   useEffect(() => {
@@ -171,38 +162,27 @@ export function MediaLibraryModal({
 
     // The state is set in the callbacks only, never while the effect runs.
     let current = true;
-    listMedia(request, 0, { kinds: kindFilter.split(",") as MediaKind[] })
-      .then((page) => {
-        if (current) {
-          setItems(page.items);
-          setNext(page.next);
-        }
-      })
-      .catch((err) => {
-        toast.danger(t("chat.mediaLibraryFailed"), {
-          description: err instanceof Error ? err.message : undefined,
-        });
-      })
-      .finally(() => {
-        if (current) {
-          setLoading(false);
-        }
-      });
+    void listMedia(request, 0, { kinds: kindFilter.split(",") as MediaKind[] }).then((result) => {
+      if (!current) {
+        return;
+      }
+      if (result.ok) {
+        setItems(result.data.items);
+        setNext(result.data.next);
+      }
+      setLoading(false);
+    });
 
     return () => {
       current = false;
     };
-  }, [isOpen, request, t, kindFilter]);
+  }, [isOpen, request, kindFilter]);
 
   const handleDelete = async (media: Media) => {
-    try {
-      await deleteMedia(request, media.id);
+    const result = await deleteMedia(request, media.id);
+    if (result.ok) {
       remove(media.id);
       setItems((current) => current.filter((item) => item.id !== media.id));
-    } catch (err) {
-      toast.danger(t("chat.deleteMediaFailed"), {
-        description: err instanceof Error ? err.message : undefined,
-      });
     }
   };
 

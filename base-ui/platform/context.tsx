@@ -1,7 +1,11 @@
 "use client";
 
+import { useErrorToast } from "base-ui/hooks/useErrorToast";
+import { ApiError } from "base-ui/types/api";
 import { Skill } from "hero-next/chat";
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ApiFetch, ApiRequestInit, ApiResult, requestApi } from "./request";
 import { SkillsLoader } from "./skills";
 import { noopTokenStore, TokenStore } from "./token";
 
@@ -29,9 +33,6 @@ export interface RavenPlatform {
   // has no cookie and sends the token as a bearer header.
   fetch: Fetch;
 }
-
-/** Fetches a path of the api server (ex: `/api/v1/media`) with the auth of the session; see `useFetch`. */
-export type ApiFetch = (path: string, init?: RequestInit) => Promise<Response>;
 
 /** The token of a store, cached in memory by `createTokenCache`. */
 export interface TokenCache {
@@ -125,10 +126,46 @@ const RavenPlatformContext = createContext<RavenPlatform>(defaultContext);
 
 export const useRavenPlatform = () => useContext(RavenPlatformContext);
 
-/** The fetch of the api server: resolves the path against `baseUrl` and sends the auth of the session. */
+/**
+ * The fetch of the api server: resolves the path against `baseUrl`, sends the auth of the session and returns
+ * the data of the response.
+ *
+ * It never throws. A failure is shown in a toast, by the code of the error, and returned as `ok: false`, so
+ * the caller only handles its own state. An aborted request fails without a toast; see `ApiRequestInit` for
+ * the rest.
+ */
 export function useFetch(): ApiFetch {
   const { baseUrl, fetch } = useRavenPlatform();
-  return useCallback((path, init) => fetch(`${baseUrl}${path}`, init), [baseUrl, fetch]);
+  const t = useTranslations();
+  const toastError = useErrorToast();
+
+  const showError = (error: ApiError, { errorKey, errorValues }: ApiRequestInit) =>
+    toastError(error, errorKey && t(errorKey, errorValues));
+
+  // Kept in a ref so the returned function does not change with the translations: a server action that writes a
+  // cookie (ex: clearing the session after a 401) refreshes the layout and may renew them, and the effects that
+  // depend on the function would then send their requests again.
+  const showErrorRef = useRef(showError);
+  useEffect(() => {
+    showErrorRef.current = showError;
+  });
+
+  return useCallback(
+    async <T,>(path: string, options: ApiRequestInit = {}): Promise<ApiResult<T>> => {
+      const { errorKey, errorValues, silent, ...init } = options;
+      try {
+        const { data, url } = await requestApi<T>((path, init) => fetch(`${baseUrl}${path}`, init), path, init);
+        return { ok: true, data, url };
+      } catch (err) {
+        const error = err as ApiError;
+        if (!silent && !init.signal?.aborted) {
+          showErrorRef.current(error, { errorKey, errorValues });
+        }
+        return { ok: false, error };
+      }
+    },
+    [baseUrl, fetch],
+  );
 }
 
 export function RavenPlatformProvider({

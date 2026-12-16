@@ -11,11 +11,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.error();
   }
 
-  const url = new URL(`${serverUrl}/api/v1/media`);
-
-  request.nextUrl.searchParams.forEach((value, key) => {
-    url.searchParams.set(key, value);
-  });
+  const url = new URL(`${serverUrl}/api/v1/media${request.nextUrl.search}`);
 
   const auth = await buildAuthHeader();
   const response = await fetch(url, { method: "GET", headers: auth });

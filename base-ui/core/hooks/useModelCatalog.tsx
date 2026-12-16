@@ -1,51 +1,74 @@
 "use client";
 
 import { useFetch } from "base-ui/platform";
-import { ModelCatalog, groupModelsByFamily, groupModelsByLab } from "base-ui/types/models";
+import {
+  groupModelsByFamily,
+  groupModelsByLab,
+  ModelCatalog,
+  modelKind,
+  ModelKind,
+} from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
+import { getProviders } from "../settings/lib";
 
-/** The kind of models: chat models write text, image models create images. */
-export type ModelKind = "text" | "image";
-
-export function isImageModel(model: ModelCatalog): boolean {
-  return model.modalities?.output?.includes("image") ?? false;
+/** The models served by one custom provider of the user. */
+export interface ProviderGroup {
+  id: number;
+  name: string;
+  models: ModelCatalog[];
 }
 
 export function useModelCatalog(kind: ModelKind = "text") {
   const request = useFetch();
   const [models, setModels] = useState<ModelCatalog[]>([]);
+  const [providerNames, setProviderNames] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
-      try {
-        const client = await request("/api/v1/models", {
-          signal: controller.signal,
-        });
-        // A rejected token (ex: revoked) is answered with a 401 error object, not a model list.
-        if (!client.ok) {
-          setModels([]);
-          return;
-        }
-        const response = (await client.json()) as ModelCatalog[];
-        setModels(response);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return;
-        }
-        setModels([]);
-      } finally {
-        setLoading(false);
+      // Silent, as the list loads in the background: the selector is just empty on a failure.
+      const options = { signal: controller.signal, silent: true };
+      const result = await request<ModelCatalog[]>("/api/v1/models", options);
+      if (controller.signal.aborted) {
+        return;
       }
+      const models = result.ok ? result.data : [];
+      setModels(models);
+
+      // The list only carries the ids of the custom providers. Without the names the models are still usable,
+      // so a failure does not drop the list.
+      if (models.some((m) => m.provider_id)) {
+        const providers = await getProviders(request, options);
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (providers.ok) {
+          setProviderNames(new Map(providers.data.map((p) => [p.id, p.name])));
+        }
+      }
+      setLoading(false);
     };
     load();
     return () => controller.abort();
   }, [request]);
 
-  const filtered = useMemo(() => models.filter((m) => isImageModel(m) === (kind === "image")), [models, kind]);
-  const groups = useMemo(() => groupModelsByFamily(filtered), [filtered]);
+  const filtered = useMemo(() => models.filter((m) => modelKind(m) === kind), [models, kind]);
+  const groups = useMemo(() => groupModelsByFamily(filtered.filter((m) => !m.provider_id)), [filtered]);
+  const providerGroups = useMemo(() => {
+    const byId = new Map<number, ProviderGroup>();
+    for (const m of filtered) {
+      if (!m.provider_id) {
+        continue;
+      }
+      const name = providerNames.get(m.provider_id) ?? `#${m.provider_id}`;
+      const group = byId.get(m.provider_id) ?? { id: m.provider_id, name, models: [] };
+      group.models.push(m);
+      byId.set(m.provider_id, group);
+    }
+    return [...byId.values()];
+  }, [filtered, providerNames]);
   const labGroup = useMemo(() => groupModelsByLab(filtered), [filtered]);
 
-  return { models: filtered, groups, labGroup, loading };
+  return { models: filtered, groups, providerGroups, labGroup, loading };
 }

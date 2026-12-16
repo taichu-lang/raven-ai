@@ -20,7 +20,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     signal: request.signal,
   });
 
-  return NextResponse.json(await response.json());
+  return NextResponse.json(await response.json(), { status: response.status });
 }
 
 export async function POST(request: NextRequest, { params }: Params) {
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     signal: request.signal,
   });
 
-  return NextResponse.json(await response.json());
+  return NextResponse.json(await response.json(), { status: response.status });
 }
 
 export async function DELETE(request: NextRequest, { params }: Params) {
@@ -57,5 +57,5 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     signal: request.signal,
   });
 
-  return NextResponse.json(await response.json());
+  return NextResponse.json(await response.json(), { status: response.status });
 }

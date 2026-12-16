@@ -11,12 +11,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const { slug } = await params;
-  const search = request.nextUrl.searchParams;
-  const url = new URL(`${serverUrl}/api/v1/conversations/${slug}`);
-
-  search.forEach((value, key) => {
-    url.searchParams.set(key, value);
-  });
+  const url = new URL(`${serverUrl}/api/v1/conversations/${slug}${request.nextUrl.search}`);
 
   const auth = await buildAuthHeader();
   const response = await fetch(url, {

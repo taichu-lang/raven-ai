@@ -3,6 +3,7 @@
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
+import { ModelKind } from "base-ui/types/models";
 import {
   ImageAspectRatio,
   Message,
@@ -16,7 +17,6 @@ import {
 import { absolutizeMedia } from "../chat/api";
 import { useConversationMutations } from "./useConversationMutations";
 import { useGenerativeMode } from "./useGenerativeMode";
-import { ModelKind } from "./useModelCatalog";
 
 // One turn represents one conversation round, beginning with a user message.
 // One turn consists of one or more iterations, ex: llm -> function -> llm.
@@ -225,16 +225,19 @@ export function useEventSource() {
     // beginRequest also dismisses a pending confirmation, which a resume request answers. An image edit always
     // runs the image model, whatever the mode of the composer.
     const kind: ModelKind = request.image_params?.primary ? "image" : mode;
+    const selected = kind === "image" ? imageModel : textModel;
+    // A model of a custom provider is routed by the query, the body only names the model.
+    const endpoint = selected?.provider_id ? `${url}?provider_id=${selected.provider_id}` : url;
     const abort = beginRequest();
     try {
-      await fetchEventSource(url, {
+      await fetchEventSource(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...request,
           kind,
           // Image mode runs the image model, chat mode the chat model; null lets the server pick its default.
-          model: kind === "image" ? imageModel : textModel,
+          model: selected?.model ?? null,
         }),
         signal: abort.signal,
         // Carries the auth of the platform (ex: the bearer token on desktop, which has no session cookie).

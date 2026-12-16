@@ -2,6 +2,7 @@
 
 import { Button, Input, InputGroup, Label, Link, Spinner, TextField } from "@heroui/react";
 import { useAuth, useAuthExt } from "base-ui/hooks/useAuth";
+import { useErrorToast } from "base-ui/hooks/useErrorToast";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { useState } from "react";
 export function AccountLoginForm() {
   const t = useTranslations();
   const { login } = useAuthExt();
+  const toastError = useErrorToast();
   const setMethod = useAuth((s) => s.setMethod);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,6 +22,8 @@ export function AccountLoginForm() {
     setPending(true);
     try {
       await login({ method: "password", credential: { email, password } });
+    } catch (err) {
+      toastError(err);
     } finally {
       setPending(false);
     }

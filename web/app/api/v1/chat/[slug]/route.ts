@@ -14,7 +14,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const headers = Object.fromEntries(request.headers);
 
   const auth = await buildAuthHeader();
-  const upstream = await fetch(`${serverUrl}/api/v1/chat/${slug}`, {
+  // The query carries the provider_id of a model served by a custom provider.
+  const upstream = await fetch(`${serverUrl}/api/v1/chat/${slug}${request.nextUrl.search}`, {
     method: "POST",
     headers: { ...headers, ...auth },
     body: await request.text(),

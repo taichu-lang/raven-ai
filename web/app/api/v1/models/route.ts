@@ -1,5 +1,6 @@
 "server-only";
 
+import { buildAuthHeader } from "base-ui/platform/cookie";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -9,22 +10,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.error();
   }
 
-  const params = request.nextUrl.searchParams;
-  const url = new URL(`${serverUrl}/api/v1/models`);
+  const url = new URL(`${serverUrl}/api/v1/models${request.nextUrl.search}`);
 
-  params.forEach((value, key) => {
-    url.searchParams.set(key, value);
-  });
-
+  // With a session the list also carries the models of the user's custom providers.
+  const auth = await buildAuthHeader();
   const response = await fetch(url, {
     method: "GET",
+    headers: auth,
   });
 
-  if (response.status !== 200) {
-    return NextResponse.error();
-  }
-
-  const data = await response.json();
-
-  return NextResponse.json(data);
+  // An expired session is answered with a 401, which the client needs to see to clear it.
+  return NextResponse.json(await response.json(), { status: response.status });
 }

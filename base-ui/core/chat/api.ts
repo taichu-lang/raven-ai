@@ -1,5 +1,4 @@
-import { ApiFetch } from "base-ui/platform";
-import { ApiResponse } from "base-ui/types/api";
+import type { ApiFetch, ApiResult } from "base-ui/platform";
 import { ConversationView } from "base-ui/types/chat";
 import { MediaContent, MediaKind, Message } from "hero-next/chat";
 
@@ -7,18 +6,15 @@ export async function getConversation(
   request: ApiFetch,
   conversationID: string,
 ): Promise<ConversationView | null> {
-  try {
-    const client = await request(`/api/v1/conversations/${conversationID}`);
-    const response = (await client.json()) as ApiResponse<ConversationView>;
-    if (response.code === 0) {
-      for (const turn of response.data.turns ?? []) {
-        absolutizeMedia(turn.messages, client.url);
-      }
-      return response.data;
-    }
-  } catch {}
+  const result = await request<ConversationView>(`/api/v1/conversations/${conversationID}`, { silent: true });
+  if (!result.ok) {
+    return null;
+  }
 
-  return null;
+  for (const turn of result.data.turns ?? []) {
+    absolutizeMedia(turn.messages, result.url);
+  }
+  return result.data;
 }
 
 /** One media of the user's media library. */
@@ -54,20 +50,28 @@ export async function uploadMedia(
   request: ApiFetch,
   file: Blob,
   options: { name?: string; purpose?: "mask" } = {},
-): Promise<Media> {
+): Promise<ApiResult<Media>> {
   const form = new FormData();
-  form.append("file", file, options.name ?? (file instanceof File ? file.name : "blob"));
+  const name = options.name ?? (file instanceof File ? file.name : "blob");
+  form.append("file", file, name);
   if (options.purpose) {
     // A mask is kept out of the media library listing.
     form.append("purpose", options.purpose);
   }
-  const client = await request("/api/v1/media", { method: "POST", body: form });
-  const response = (await client.json()) as ApiResponse<Media>;
-  if (response.code !== 0) {
-    throw new Error(response.message ?? `upload failed: ${client.status}`);
+  const result = await request<Media>("/api/v1/media", {
+    method: "POST",
+    body: form,
+    // The user does not know of the mask, only of the edit it belongs to.
+    ...(options.purpose === "mask"
+      ? { errorKey: "chat.imageEdit.failed" }
+      : { errorKey: "chat.uploadFailed", errorValues: { name } }),
+  });
+  if (!result.ok) {
+    return result;
   }
 
-  return { ...response.data, url: absoluteURL(client.url, response.data.url) };
+  const { data, url } = result;
+  return { ...result, data: { ...data, url: absoluteURL(url, data.url) } };
 }
 
 // The file picker filter of each kind. Markdown is matched by its extension too, as browsers rarely know its
@@ -88,7 +92,7 @@ export async function listMedia(
   request: ApiFetch,
   from = 0,
   options: { limit?: number; kinds?: readonly MediaKind[] } = {},
-): Promise<MediaPage> {
+): Promise<ApiResult<MediaPage>> {
   const params = new URLSearchParams({ limit: String(options.limit ?? 24) });
   if (options.kinds && options.kinds.length > 0) {
     params.set("kind", options.kinds.join(","));
@@ -97,22 +101,21 @@ export async function listMedia(
     params.set("from", String(from));
   }
 
-  const client = await request(`/api/v1/media?${params}`);
-  const response = (await client.json()) as ApiResponse<MediaPage>;
-  if (response.code !== 0) {
-    throw new Error(response.message ?? `list media failed: ${client.status}`);
+  const result = await request<MediaPage>(`/api/v1/media?${params}`, { errorKey: "chat.mediaLibraryFailed" });
+  if (!result.ok) {
+    return result;
   }
 
-  const items = response.data.items.map((item) => ({ ...item, url: absoluteURL(client.url, item.url) }));
-  return { ...response.data, items };
+  const { data, url } = result;
+  const items = data.items.map((item) => ({ ...item, url: absoluteURL(url, item.url) }));
+  return { ...result, data: { ...data, items } };
 }
 
-export async function deleteMedia(request: ApiFetch, id: string): Promise<void> {
-  const client = await request(`/api/v1/media/${encodeURIComponent(id)}`, { method: "DELETE" });
-  const response = (await client.json()) as ApiResponse<unknown>;
-  if (response.code !== 0) {
-    throw new Error(response.message ?? `delete media failed: ${client.status}`);
-  }
+export function deleteMedia(request: ApiFetch, id: string) {
+  return request<unknown>(`/api/v1/media/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    errorKey: "chat.deleteMediaFailed",
+  });
 }
 
 /**

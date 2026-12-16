@@ -1,10 +1,9 @@
-import { toast } from "@heroui/react";
-import { useFetch, useRavenPlatform } from "base-ui/platform";
-import { ApiCodeOK, ApiCodeSystem, ApiResponse } from "base-ui/types/api";
+import { requestApi, useFetch, useRavenPlatform } from "base-ui/platform";
 import { AuthMethod, LoginRequest, User, UserAuth } from "base-ui/types/profile";
 import { useCallback, useEffect, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { useErrorToast } from "./useErrorToast";
 
 // `unknown` means the session has not been checked yet (ex: the page has just loaded).
 export type AuthStatus = "unknown" | "authenticated" | "anonymous";
@@ -89,31 +88,20 @@ export function useSessionGuard() {
   useEffect(() => {
     const { setUser, setAnonymous } = useAuth.getState();
     const restore = async () => {
-      try {
-        // Web: `token` is always null, the HttpOnly cookie is attached by the browser (and by the next.js
-        // route). Desktop: the platform fetch sends the same cached token as the bearer header.
-        const token = await tokenStore.get();
-        if (device === "desktop" && !token) {
-          setAnonymous();
-          return;
-        }
+      // Web: `token` is always null, the HttpOnly cookie is attached by the browser (and by the next.js
+      // route). Desktop: the platform fetch sends the same cached token as the bearer header.
+      const token = await tokenStore.get().catch(() => null);
+      if (device === "desktop" && !token) {
+        setAnonymous();
+        return;
+      }
 
-        const res = await request("/api/v1/auth/me");
+      const result = await request<User>("/api/v1/auth/me", { silent: true });
+      if (result.ok) {
+        setUser(result.data);
+      } else {
         // 401: the platform fetch has cleared the rejected token already. Other failures do not drop the
         // token, it may still be valid.
-        if (!res.ok) {
-          setAnonymous();
-          return;
-        }
-
-        const data = (await res.json()) as ApiResponse<User>;
-        if (data.code > 0) {
-          setAnonymous();
-          return;
-        }
-
-        setUser(data.data);
-      } catch {
         setAnonymous();
       }
     };
@@ -128,44 +116,36 @@ export function useAuthExt() {
   const signOut = useAuth((s) => s.signOut);
   const toggleAuthModal = useAuth((s) => s.toggleAuthModal);
   const [pending, setPending] = useState<boolean>(false);
+  const toastError = useErrorToast();
 
+  // Throws on a failure (an ApiError when the api server rejects the login), the form shows it.
   const login = useCallback(
-    async (req: LoginRequest): Promise<number> => {
+    async (req: LoginRequest): Promise<void> => {
       try {
         setPending(true);
-        const client = await fetch(`${baseUrl}/api/v1/auth/login`, {
-          method: "POST",
-          body: JSON.stringify(req),
-          headers: {
-            "Content-Type": "application/json",
+        // A plain fetch, as there is no session yet.
+        const { data } = await requestApi<UserAuth>(
+          (path, init) => fetch(`${baseUrl}${path}`, init),
+          "/api/v1/auth/login",
+          {
+            method: "POST",
+            body: JSON.stringify(req),
+            headers: {
+              "Content-Type": "application/json",
+            },
           },
-        });
-        if (!client.ok) {
-          toast.danger("Network issue");
-          return ApiCodeSystem;
-        }
+        );
 
-        const data = (await client.json()) as ApiResponse<UserAuth>;
-        if (data.code > 0) {
-          return data.code;
-        }
-
-        const { token, expires_at, ...user } = data.data;
+        const { token, expires_at, ...user } = data;
         // Each platform decides where the token is persisted (HttpOnly cookie, system keychain, ...).
         await tokenStore.set(token, expires_at);
         setUser(user);
 
         // Close the login modal once authed.
         toggleAuthModal(false);
-
-        return ApiCodeOK;
-      } catch {
-        toast.danger("Network issue");
       } finally {
         setPending(false);
       }
-
-      return ApiCodeSystem;
     },
     [baseUrl, tokenStore, setUser, toggleAuthModal],
   );
@@ -173,12 +153,12 @@ export function useAuthExt() {
   const logout = useCallback(async () => {
     try {
       await tokenStore.clear();
-    } catch {
-      toast.danger("Network issue");
+    } catch (err) {
+      toastError(err);
       return;
     }
     signOut();
-  }, [tokenStore, signOut]);
+  }, [tokenStore, signOut, toastError]);
 
   return { pending, login, logout };
 }

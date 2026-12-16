@@ -2,11 +2,13 @@
 
 import { Dropdown, Label, Skeleton, Switch, Tooltip } from "@heroui/react";
 import { useGenerativeMode } from "base-ui/hooks/useGenerativeMode";
-import { ModelKind, useModelCatalog } from "base-ui/hooks/useModelCatalog";
+import { useModelCatalog } from "base-ui/hooks/useModelCatalog";
+import { isSameModel, modelKey, ModelKind, modelRefOf } from "base-ui/types/models";
 import { ChatComposeButton } from "hero-next/chat";
 import { DropdownItemEnd } from "hero-next/layout";
 import { BoxIcon, ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 
 /**
  * The model preference of the composer: the chat model, or in image mode the image model, which also serves the
@@ -18,12 +20,26 @@ export function ModelSelector({ kind = "text" }: { kind?: ModelKind }) {
   const model = kind === "image" ? mode.imageModel : mode.textModel;
   const setModel = kind === "image" ? mode.setImageModel : mode.setTextModel;
   const title = kind === "image" ? t("chat.imageModelPreference") : t("chat.modelPreference");
-  const { models, groups, loading } = useModelCatalog(kind);
-  const selected = models.find((m) => m.id === model);
+  const { models, groups, providerGroups, loading } = useModelCatalog(kind);
+  const selected = models.find((m) => isSameModel(m, model));
   const auto = !selected;
 
+  // The custom provider was deleted or disabled, or no longer serves the model: the server would refuse it, so
+  // go back to auto, which is what the selector shows.
+  const stale = models.length > 0 && !!model?.provider_id && !selected;
+  useEffect(() => {
+    if (stale) {
+      setModel(null);
+    }
+  }, [stale, setModel]);
+
+  const menus = [
+    ...groups.map(([family, models]) => ({ key: family, label: family, models })),
+    ...providerGroups.map(({ id, name, models }) => ({ key: `provider:${id}`, label: name, models })),
+  ];
+
   const handleAutoChange = (isSelected: boolean) => {
-    setModel(isSelected ? null : (models[0]?.id ?? null));
+    setModel(isSelected || !models[0] ? null : modelRefOf(models[0]));
   };
 
   return (
@@ -56,25 +72,26 @@ export function ModelSelector({ kind = "text" }: { kind?: ModelKind }) {
           </div>
         ) : (
           <Dropdown.Menu>
-            {groups.map(([family, models]) => (
-              <Dropdown.SubmenuTrigger key={family}>
-                <Dropdown.Item id={family} textValue={family}>
-                  <Label>{family}</Label>
+            {menus.map(({ key, label, models }) => (
+              <Dropdown.SubmenuTrigger key={key}>
+                <Dropdown.Item id={key} textValue={label}>
+                  <Label>{label}</Label>
                   <ChevronRightIcon className="text-muted ms-auto size-4 shrink-0" />
                 </Dropdown.Item>
                 <Dropdown.Popover>
                   <Dropdown.Menu
-                    selectedKeys={selected ? [selected.id] : []}
+                    selectedKeys={selected ? [modelKey(selected)] : []}
                     selectionMode="single"
                     onSelectionChange={(keys) => {
                       const [key] = keys;
-                      if (key) {
-                        setModel(key as string);
+                      const picked = models.find((m) => modelKey(m) === key);
+                      if (picked) {
+                        setModel(modelRefOf(picked));
                       }
                     }}
                   >
                     {models.map((m) => (
-                      <DropdownItemEnd key={m.id} id={m.id} textValue={m.name}>
+                      <DropdownItemEnd key={modelKey(m)} id={modelKey(m)} textValue={m.name}>
                         <Label>{m.name}</Label>
                       </DropdownItemEnd>
                     ))}

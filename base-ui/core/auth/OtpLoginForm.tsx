@@ -2,8 +2,9 @@
 
 import { Button, InputGroup, InputOTP, Label, Link, Spinner, TextField } from "@heroui/react";
 import { useAuth, useAuthExt } from "base-ui/hooks/useAuth";
-import { useRavenPlatform } from "base-ui/platform";
-import { ApiCodeInput } from "base-ui/types/api";
+import { useErrorToast } from "base-ui/hooks/useErrorToast";
+import { useFetch } from "base-ui/platform";
+import { ApiCodeInput, ApiError, EmptyPayload } from "base-ui/types/api";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -13,6 +14,7 @@ const OTP_LENGTH = 6;
 export function OtpLoginForm() {
   const t = useTranslations();
   const { login } = useAuthExt();
+  const toastError = useErrorToast();
   const setMethod = useAuth((s) => s.setMethod);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -20,7 +22,7 @@ export function OtpLoginForm() {
   const [sending, setSending] = useState(false);
   const [pending, setPending] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const { baseUrl } = useRavenPlatform();
+  const request = useFetch();
   const [error, setError] = useState<string>("");
 
   // Resend countdown, started whenever a code is issued.
@@ -33,16 +35,14 @@ export function OtpLoginForm() {
   const sendCode = async () => {
     if (!email || sending || countdown > 0) return;
     setSending(true);
-    try {
-      await fetch(`${baseUrl}/api/v1/auth/otp/send`, {
-        method: "POST",
-        body: JSON.stringify({ email, code }),
-      });
-
+    const result = await request<EmptyPayload>("/api/v1/auth/otp/send", {
+      method: "POST",
+      body: JSON.stringify({ email, code }),
+    });
+    setSending(false);
+    if (result.ok) {
       setSent(true);
       setCountdown(RESEND_COOLDOWN_S);
-    } finally {
-      setSending(false);
     }
   };
 
@@ -51,15 +51,13 @@ export function OtpLoginForm() {
     if (code.length !== OTP_LENGTH || pending) return;
     setPending(true);
     try {
-      const result = await login({ method: "otp", credential: { code, email } });
-      switch (result) {
-        // TODO(Leo): error handling.
-        case ApiCodeInput:
-          setError("incorrect code");
-          break;
-
-        default:
-          break;
+      await login({ method: "otp", credential: { code, email } });
+    } catch (err) {
+      // The api server answers a wrong or expired code as an input error.
+      if (err instanceof ApiError && err.code === ApiCodeInput) {
+        setError(t("errors.otpIncorrect"));
+      } else {
+        toastError(err);
       }
     } finally {
       setPending(false);
