@@ -190,9 +190,11 @@ export function MediaLibraryModal({
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Container placement="center" className="px-safe sm:px-10">
         <Modal.Dialog aria-label={t("chat.mediaLibrary")} className="sm:max-w-3xl">
-          <Modal.CloseTrigger className="absolute top-3 right-3 z-10" />
+          <Modal.Header className="flex flex-row justify-between">
+            <Modal.Heading className="text-base font-medium">{t("chat.mediaLibrary")}</Modal.Heading>
+            <Modal.CloseTrigger className="static top-3 right-3 z-10" />
+          </Modal.Header>
           <Modal.Body className="flex flex-col gap-4">
-            <h2 className="text-base font-medium">{t("chat.mediaLibrary")}</h2>
             {items.length === 0 && !loading ? (
               <p className="text-muted py-10 text-center text-sm">{t("chat.mediaLibraryEmpty")}</p>
             ) : (

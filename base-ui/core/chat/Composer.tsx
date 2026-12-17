@@ -20,7 +20,7 @@ import { uuid } from "hero-next/utils";
 import { useTranslations } from "next-intl";
 import React from "react";
 import { buildGenerativeParam, useGenerativeMode } from "../hooks/useGenerativeMode";
-import { ActionSelector, ImageModeActions } from "./ActionSelector";
+import { ActionSelector, ImageModeActions, ImageQualitySelector } from "./ActionSelector";
 import { AttachmentList } from "./Attachments";
 import { ConfirmationPanel } from "./ConfirmationPanel";
 import { ModelSelector } from "./ModelSelector";
@@ -52,24 +52,27 @@ function NotificationDrawer({ url }: { url: string }) {
   let node: React.ReactNode = null;
   if (loading) {
     node = t("chat.loadingConversation");
+  } else if (runningToolCalls > 0) {
+    // Checked before the status, which stays "streaming" or "reasoning" while the tools run.
+    node = (
+      <>
+        <Chip size="sm" className="shrink-0 px-0.5">
+          <Chip.Label className="text-xs">{runningToolCalls}</Chip.Label>
+        </Chip>
+        {t("chat.runningTools")}
+      </>
+    );
   } else if (status === "sending") {
     node = t("chat.initializingAgent");
   } else if (status === "reasoning") {
     node = t("chat.thinking");
   } else if (status === "streaming") {
     node = t("chat.modelProcessing");
-  } else if (runningToolCalls > 0) {
-    node = (
-      <>
-        <Chip>{runningToolCalls}</Chip>
-        {t("chat.runningTools")}
-      </>
-    );
   }
 
   if (node) {
     return (
-      <ChatComposerDrawer className="text-muted gap-2 text-xs">
+      <ChatComposerDrawer className="text-muted items-center gap-2 text-xs">
         <Loading size="xs" />
         {node}
       </ChatComposerDrawer>
@@ -168,7 +171,11 @@ export function Composer({
       }
 
       sendChatMessage(
-        { prompt: text, image_params: params, attachments: takeAttachmentIDs() },
+        {
+          prompt: text,
+          image_params: { ...params, quality: useGenerativeMode.getState().imageQuality },
+          attachments: takeAttachmentIDs(),
+        },
         url,
         onTurnStarted,
       );
@@ -182,7 +189,12 @@ export function Composer({
         drawer={<NotificationDrawer url={url} />}
         headerActions={<AttachmentList />}
         // An image edit runs the image model whatever the mode.
-        footActions={<ActionSelector kind="image" />}
+        footActions={
+          <>
+            <ActionSelector kind="image" />
+            <ImageQualitySelector />
+          </>
+        }
         footContext={<ModelSelector kind="image" />}
         disabled={disabled || edit.disabled}
       />

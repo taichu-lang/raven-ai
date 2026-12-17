@@ -1,5 +1,5 @@
 import { ModelKind, ModelRef } from "base-ui/types/models";
-import { ImageAspectRatio } from "hero-next/chat";
+import { ImageAspectRatio, ImageQuality } from "hero-next/chat";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useAttachments } from "./useAttachments";
@@ -14,12 +14,14 @@ import type { ChatRequest, TextParams } from "./useEventSource";
  * purple") and leave the mode explicitly to talk about the result. It lives in a global store so that it
  * survives the landing page -> conversation page navigation of the first message.
  *
- * The model of each kind is the main model of a turn of that kind. Only the models are persisted: the kind and
- * the aspect ratio belong to the session.
+ * The model of each kind is the main model of a turn of that kind. Only the models are persisted: the kind, the
+ * aspect ratio and the quality belong to the session.
  */
 interface GenerativeModeValue {
   kind: ModelKind;
   aspectRatio: ImageAspectRatio;
+  // The fastest by default.
+  imageQuality: ImageQuality;
   // Selected chat model, null means "auto".
   textModel: ModelRef | null;
   // Selected image model, null means the server default. It runs the image mode and the image tool.
@@ -27,6 +29,7 @@ interface GenerativeModeValue {
 
   setMode: (kind: ModelKind) => void;
   setAspectRatio: (ratio: ImageAspectRatio) => void;
+  setImageQuality: (quality: ImageQuality) => void;
   setTextModel: (model: ModelRef | null) => void;
   setImageModel: (model: ModelRef | null) => void;
 }
@@ -36,6 +39,7 @@ export const useGenerativeMode = create<GenerativeModeValue>()(
     (set) => ({
       kind: "text",
       aspectRatio: "1:1",
+      imageQuality: "low",
       textModel: null,
       imageModel: null,
 
@@ -50,6 +54,10 @@ export const useGenerativeMode = create<GenerativeModeValue>()(
 
       setAspectRatio: (aspectRatio) => {
         set({ aspectRatio });
+      },
+
+      setImageQuality: (imageQuality) => {
+        set({ imageQuality });
       },
 
       setTextModel: (textModel) => {
@@ -79,11 +87,11 @@ export type GenerativeParam = Pick<ChatRequest, "text_params" | "image_params">;
  * are dropped in image mode, where the image model takes none.
  */
 export function buildGenerativeParam(textParams: TextParams = {}): GenerativeParam {
-  const { kind, aspectRatio } = useGenerativeMode.getState();
+  const { kind, aspectRatio, imageQuality } = useGenerativeMode.getState();
 
   if (kind === "text") {
     return { text_params: textParams };
   }
 
-  return { image_params: { aspect_ratio: aspectRatio } };
+  return { image_params: { aspect_ratio: aspectRatio, quality: imageQuality } };
 }

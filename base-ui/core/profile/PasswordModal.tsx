@@ -212,11 +212,11 @@ export function PasswordModal({
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange} isDismissable={false}>
       <Modal.Container placement="center">
         <Modal.Dialog className="sm:max-w-110">
-          <Modal.CloseTrigger />
-          <Modal.Header>
+          <Modal.Header className="flex flex-row justify-between">
             <Modal.Heading>
               {hasPassword ? t("profile.account.changePassword") : t("profile.account.setPassword")}
             </Modal.Heading>
+            <Modal.CloseTrigger className="static" />
           </Modal.Header>
           {/* The padding keeps the focus rings of the inputs from being clipped by the scrollable body. */}
           <Modal.Body className="mt-4 p-1">

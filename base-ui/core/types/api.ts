@@ -2,6 +2,8 @@
 // `hooks/useErrorToast.tsx`.
 export const ApiCodeOK = 0;
 export const ApiCodeInput = 1;
+// The server does not serve the resource, ex: a model without provider, or the media library.
+export const ApiCodeResourceUnavailable = 2;
 export const ApiCodeUserAbsent = 10;
 export const ApiCodeCredential = 11;
 export const ApiCodeTooManyRequest = 12;

@@ -6,6 +6,7 @@ import { Conversation } from "base-ui/types/chat";
 import { ModelKind } from "base-ui/types/models";
 import {
   ImageAspectRatio,
+  ImageQuality,
   Message,
   QuestionToolArgs,
   Skill,
@@ -43,6 +44,7 @@ export interface TextParams {
 // The params of an image turn.
 export interface ImageParams {
   aspect_ratio?: ImageAspectRatio;
+  quality?: ImageQuality;
   // The media id of the image to edit. The mask applies to it, so it is kept apart from the attachments.
   primary?: string;
   // The media id of a png of the primary image's size, whose transparent pixels mark the region to edit.

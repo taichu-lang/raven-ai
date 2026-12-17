@@ -7,6 +7,7 @@ import {
   ChatComposeButton,
   IMAGE_ASPECT_RATIOS,
   ImageAspectRatio,
+  ImageQuality,
   MediaKind,
   Skill,
   useChatComposer,
@@ -14,6 +15,7 @@ import {
 import { DropdownItemEnd } from "hero-next/layout";
 import {
   ChevronRightIcon,
+  GaugeIcon,
   HammerIcon,
   ImageIcon,
   ImagesIcon,
@@ -27,6 +29,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { useGenerativeMode } from "../hooks/useGenerativeMode";
+import { useModelCatalog } from "../hooks/useModelCatalog";
 import { MediaFileInput, MediaLibraryModal } from "./Attachments";
 
 // The media each kind of model takes. The image model takes images only.
@@ -51,6 +54,9 @@ export function ActionSelector({ kind }: { kind: ModelKind }) {
   const skills = imageModel ? [] : allSkills;
   const { addSkill } = useChatComposer();
   const setMode = useGenerativeMode((s) => s.setMode);
+  // The image mode needs an image model, so it cannot be entered until one is known to be available.
+  const { models: imageModels, loading: loadingModels } = useModelCatalog("image");
+  const hasImageModel = imageModels.length > 0;
   const uploadLabel = imageModel ? t("chat.uploadImage") : t("chat.uploadFile");
   const fileInputID = useId();
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -91,9 +97,12 @@ export function ActionSelector({ kind }: { kind: ModelKind }) {
               <Label>{t("chat.mediaLibrary")}</Label>
             </Dropdown.Item>
             {!imageModel && (
-              <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")}>
+              <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")} isDisabled={!hasImageModel}>
                 <ImageIcon className="text-muted size-4 shrink-0" />
                 <Label>{t("chat.createImage")}</Label>
+                {!hasImageModel && !loadingModels && (
+                  <span className="text-muted text-xs">{t("chat.noImageModel")}</span>
+                )}
               </Dropdown.Item>
             )}
             {skills.length > 0 && (
@@ -123,31 +132,122 @@ export function ActionSelector({ kind }: { kind: ModelKind }) {
   );
 }
 
-const aspectRatioIcons: Record<ImageAspectRatio, React.ElementType> = {
+const ASPECT_RATIO_ICONS: Record<ImageAspectRatio, React.ElementType> = {
   "1:1": SquareIcon,
+  "4:3": RectangleHorizontalIcon,
   "3:2": RectangleHorizontalIcon,
+  "16:9": RectangleHorizontalIcon,
+  "3:4": RectangleVerticalIcon,
   "2:3": RectangleVerticalIcon,
+  "9:16": RectangleVerticalIcon,
 };
 
-const aspectRatioLabels: Record<ImageAspectRatio, string> = {
+const ASPECT_RATIO_LABELS: Record<ImageAspectRatio, string> = {
   "1:1": "chat.aspectSquare",
+  "4:3": "chat.aspectLandscape",
   "3:2": "chat.aspectLandscape",
+  "16:9": "chat.aspectLandscape",
+  "3:4": "chat.aspectPortrait",
   "2:3": "chat.aspectPortrait",
+  "9:16": "chat.aspectPortrait",
 };
+
+/** Picks the aspect ratio of the generated images. */
+export function AspectRatioSelector() {
+  const t = useTranslations();
+  const aspectRatio = useGenerativeMode((s) => s.aspectRatio);
+  const setAspectRatio = useGenerativeMode((s) => s.setAspectRatio);
+  const RatioIcon = ASPECT_RATIO_ICONS[aspectRatio];
+
+  return (
+    <Dropdown>
+      <Button size="sm" variant="ghost" aria-label={t("chat.aspectRatio")} className="text-muted gap-1.5">
+        <RatioIcon className="size-4" />
+        {aspectRatio}
+      </Button>
+      <Dropdown.Popover placement="top left" className="w-44 min-w-0 md:min-w-0">
+        <Dropdown.Menu
+          aria-label={t("chat.aspectRatio")}
+          selectionMode="single"
+          selectedKeys={[aspectRatio]}
+          onSelectionChange={(keys) => {
+            const [key] = keys;
+            if (key) {
+              setAspectRatio(key as ImageAspectRatio);
+            }
+          }}
+        >
+          {IMAGE_ASPECT_RATIOS.map((ratio) => {
+            const Icon = ASPECT_RATIO_ICONS[ratio];
+            return (
+              <DropdownItemEnd key={ratio} id={ratio} textValue={ratio}>
+                <Icon className="text-muted size-4 shrink-0" />
+                <Label>{t(ASPECT_RATIO_LABELS[ratio])}</Label>
+                <span className="text-muted text-xs">{ratio}</span>
+              </DropdownItemEnd>
+            );
+          })}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
+
+const IMAGE_QUALITIES: { id: ImageQuality; label: string; hint: string }[] = [
+  { id: "low", label: "chat.qualityLow", hint: "chat.qualityLowHint" },
+  { id: "medium", label: "chat.qualityMedium", hint: "chat.qualityMediumHint" },
+  { id: "high", label: "chat.qualityHigh", hint: "chat.qualityHighHint" },
+];
+
+/** Picks the quality of the generated images, which also decides how long they take. */
+export function ImageQualitySelector() {
+  const t = useTranslations();
+  const imageQuality = useGenerativeMode((s) => s.imageQuality);
+  const setImageQuality = useGenerativeMode((s) => s.setImageQuality);
+  const selected = IMAGE_QUALITIES.find(({ id }) => id === imageQuality) ?? IMAGE_QUALITIES[0];
+
+  return (
+    <Dropdown>
+      <Button size="sm" variant="ghost" aria-label={t("chat.imageQuality")} className="text-muted gap-1.5">
+        <GaugeIcon className="size-4" />
+        {t(selected.label)}
+      </Button>
+      <Dropdown.Popover placement="top left" className="w-44 min-w-0 md:min-w-0">
+        <Dropdown.Menu
+          aria-label={t("chat.imageQuality")}
+          selectionMode="single"
+          selectedKeys={[imageQuality]}
+          onSelectionChange={(keys) => {
+            const [key] = keys;
+            if (key) {
+              setImageQuality(key as ImageQuality);
+            }
+          }}
+        >
+          {IMAGE_QUALITIES.map(({ id, label, hint }) => (
+            <DropdownItemEnd key={id} id={id} textValue={t(label)}>
+              <Label>{t(label)}</Label>
+              <span className="text-muted text-xs">{t(hint)}</span>
+            </DropdownItemEnd>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
+  );
+}
 
 /**
- * The foot actions of the image mode: the mode chip, which leaves the mode, and the aspect ratio picker.
- * Renders nothing in chat mode.
+ * The foot actions of the image mode: the mode chip, which leaves the mode, and the aspect ratio and quality
+ * pickers. Renders nothing in chat mode.
  */
 export function ImageModeActions() {
   const t = useTranslations();
-  const { kind, aspectRatio, setMode, setAspectRatio } = useGenerativeMode();
+  const kind = useGenerativeMode((s) => s.kind);
+  const setMode = useGenerativeMode((s) => s.setMode);
 
   if (kind !== "image") {
     return null;
   }
-
-  const RatioIcon = aspectRatioIcons[aspectRatio];
 
   return (
     <>
@@ -167,36 +267,8 @@ export function ImageModeActions() {
         </Tooltip.Trigger>
         <Tooltip.Content>{t("chat.exitImageMode")}</Tooltip.Content>
       </Tooltip>
-      <Dropdown>
-        <Button size="sm" variant="ghost" aria-label={t("chat.aspectRatio")} className="text-muted gap-1.5">
-          <RatioIcon className="size-4" />
-          {aspectRatio}
-        </Button>
-        <Dropdown.Popover placement="top left" className="w-44 min-w-0 md:min-w-0">
-          <Dropdown.Menu
-            aria-label={t("chat.aspectRatio")}
-            selectionMode="single"
-            selectedKeys={[aspectRatio]}
-            onSelectionChange={(keys) => {
-              const [key] = keys;
-              if (key) {
-                setAspectRatio(key as ImageAspectRatio);
-              }
-            }}
-          >
-            {IMAGE_ASPECT_RATIOS.map((ratio) => {
-              const Icon = aspectRatioIcons[ratio];
-              return (
-                <DropdownItemEnd key={ratio} id={ratio} textValue={ratio}>
-                  <Icon className="text-muted size-4 shrink-0" />
-                  <Label>{t(aspectRatioLabels[ratio])}</Label>
-                  <span className="text-muted text-xs">{ratio}</span>
-                </DropdownItemEnd>
-              );
-            })}
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+      <AspectRatioSelector />
+      <ImageQualitySelector />
     </>
   );
 }

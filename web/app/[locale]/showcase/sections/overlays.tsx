@@ -6,7 +6,7 @@ import { DemoBlock, ShowcaseSection } from "../_components/showcase-section";
 
 export function OverlaysSection() {
   return (
-    <ShowcaseSection id="overlays" title="Overlays" description="Modal / Popover / Tooltip">
+    <ShowcaseSection description="Modal / Popover / Tooltip" id="overlays" title="Overlays">
       <DemoBlock title="Modal">
         <Modal>
           <Button variant="secondary">Open modal</Button>
