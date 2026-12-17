@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type Key, type ReactNode, useEffect, useRef } from "react";
-import { saveReturnPath } from "../settings/returnPath";
+import { saveReturnPath } from "./OverlayPage";
 import { Logo } from "../ui/Logo";
 import { getConversations } from "./lib";
 
@@ -240,10 +240,11 @@ function ProfileDropdown() {
   const router = useRouter();
   const pathname = usePathname();
 
-  const openSettings = () => {
+  // For the pages outside the app shell, whose sidebar leads back here.
+  const leaveTo = (path: string) => {
     // The desktop app keeps the conversation id in the query string, so the pathname alone is not enough.
     saveReturnPath(pathname + window.location.search);
-    router.push("/settings");
+    router.push(path);
   };
 
   if (!user) return null;
@@ -274,8 +275,8 @@ function ProfileDropdown() {
           selectionMode="single"
           onAction={(key) => {
             if (key === "signOut") logout();
-            else if (key === "profile") router.push("/profile");
-            else if (key === "settings") openSettings();
+            else if (key === "profile") leaveTo("/profile/account");
+            else if (key === "settings") leaveTo("/settings");
           }}
         >
           <Dropdown.Item id="profile">

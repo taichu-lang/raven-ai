@@ -14,6 +14,7 @@
     "./platform/cookie": "./platform/cookie.ts",
     "./mcp/*": "./core/mcp/*.tsx",
     "./settings/*": "./core/settings/*.tsx",
+    "./profile/*": "./core/profile/*.tsx",
     "./i18n/request": "./i18n/request.ts"
   },
   "devDependencies": {

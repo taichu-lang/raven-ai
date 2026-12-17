@@ -103,12 +103,14 @@
       }
     }
   },
-  "settings": {
+  "overlay": {
     "backToApp": "back to app",
-    "agent": "Agent",
     "cancel": "Cancel",
     "save": "Save",
-    "loading": "Loading",
+    "loading": "Loading"
+  },
+  "settings": {
+    "agent": "Agent",
     "providers": {
       "title": "Providers",
       "subtitle": "Customize your providers",
@@ -166,6 +168,56 @@
         "textModelRequired": "Add at least one text model",
         "imageModelRequired": "Add at least one image model"
       }
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "account": {
+      "title": "Account",
+      "subtitle": "Manage how you sign in",
+      "email": "Email",
+      "emailUnset": "No email linked",
+      "password": "Password",
+      "passwordSet": "Set. You can sign in with your email and password",
+      "passwordUnset": "Not set. Set one to sign in with your email and password",
+      "passwordNeedsEmail": "Password sign-in needs an email, and this account has none",
+      "setPassword": "Set password",
+      "changePassword": "Change password",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "codePlaceholder": "Code will be sent to {email}",
+      "verifyByCode": "Forgot it? Use an email code",
+      "verifyByPassword": "Use the current password",
+      "passwordLength": "Use {min} to {max} characters (non-Latin characters count as more than one)",
+      "passwordMismatch": "The passwords do not match",
+      "currentPasswordIncorrect": "The current password is incorrect",
+      "wechat": "WeChat",
+      "linked": "Linked",
+      "passwordCreated": "Password set",
+      "passwordChanged": "Password changed",
+      "loadFailed": "Failed to load the account"
+    },
+    "credits": {
+      "title": "Credits",
+      "subtitle": "See your balance and credit history",
+      "balance": "Current balance",
+      "transactions": "History",
+      "time": "Time",
+      "kind": "Type",
+      "detail": "Details",
+      "tokens": "Tokens",
+      "amount": "Credits",
+      "kinds": {
+        "debit": "Charge",
+        "grant": "Grant",
+        "recharge": "Top-up"
+      },
+      "signUpGrant": "Sign-up grant",
+      "empty": "No records yet.",
+      "loadMore": "Load more",
+      "balanceFailed": "Failed to load the balance",
+      "transactionsFailed": "Failed to load the history"
     }
   },
   "errors": {

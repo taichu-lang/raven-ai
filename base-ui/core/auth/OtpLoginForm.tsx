@@ -3,12 +3,11 @@
 import { Button, InputGroup, InputOTP, Label, Link, Spinner, TextField } from "@heroui/react";
 import { useAuth, useAuthExt } from "base-ui/hooks/useAuth";
 import { useErrorToast } from "base-ui/hooks/useErrorToast";
-import { useFetch } from "base-ui/platform";
-import { ApiCodeInput, ApiError, EmptyPayload } from "base-ui/types/api";
+import { ApiCodeInput, ApiError } from "base-ui/types/api";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { SendCodeButton } from "./SendCodeButton";
 
-const RESEND_COOLDOWN_S = 60;
 const OTP_LENGTH = 6;
 
 export function OtpLoginForm() {
@@ -19,32 +18,8 @@ export function OtpLoginForm() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [sending, setSending] = useState(false);
   const [pending, setPending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
-  const request = useFetch();
   const [error, setError] = useState<string>("");
-
-  // Resend countdown, started whenever a code is issued.
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setTimeout(() => setCountdown((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [countdown]);
-
-  const sendCode = async () => {
-    if (!email || sending || countdown > 0) return;
-    setSending(true);
-    const result = await request<EmptyPayload>("/api/v1/auth/otp/send", {
-      method: "POST",
-      body: JSON.stringify({ email, code }),
-    });
-    setSending(false);
-    if (result.ok) {
-      setSent(true);
-      setCountdown(RESEND_COOLDOWN_S);
-    }
-  };
 
   const onSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -75,23 +50,7 @@ export function OtpLoginForm() {
             placeholder={t("auth.emailPlaceholder")}
           />
           <InputGroup.Suffix>
-            <Button
-              size="sm"
-              variant="ghost"
-              isDisabled={!email || countdown > 0}
-              onPress={() => void sendCode()}
-              className={"px-px"}
-            >
-              {sending ? (
-                <Spinner color="current" size="sm" />
-              ) : !sent ? (
-                t("auth.otpSendCode")
-              ) : countdown > 0 ? (
-                t("auth.otpResendCountdown", { seconds: countdown })
-              ) : (
-                t("auth.otpResend")
-              )}
-            </Button>
+            <SendCodeButton email={email} onSent={() => setSent(true)} />
           </InputGroup.Suffix>
         </InputGroup>
       </TextField>

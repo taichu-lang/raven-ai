@@ -103,12 +103,14 @@
       }
     }
   },
-  "settings": {
+  "overlay": {
     "backToApp": "返回应用",
-    "agent": "智能体",
     "cancel": "取消",
     "save": "保存",
-    "loading": "加载中",
+    "loading": "加载中"
+  },
+  "settings": {
+    "agent": "智能体",
     "providers": {
       "title": "模型供应商",
       "subtitle": "自定义你的模型供应商",
@@ -166,6 +168,56 @@
         "textModelRequired": "请至少添加一个文本模型",
         "imageModelRequired": "请至少添加一个图片模型"
       }
+    }
+  },
+  "profile": {
+    "title": "个人中心",
+    "account": {
+      "title": "账户",
+      "subtitle": "管理登录方式",
+      "email": "邮箱",
+      "emailUnset": "未绑定邮箱",
+      "password": "密码",
+      "passwordSet": "已设置，可使用邮箱和密码登录",
+      "passwordUnset": "未设置，设置后可使用邮箱和密码登录",
+      "passwordNeedsEmail": "密码登录需要邮箱，当前账号未绑定邮箱，暂不能设置密码",
+      "setPassword": "设置密码",
+      "changePassword": "修改密码",
+      "currentPassword": "当前密码",
+      "newPassword": "新密码",
+      "confirmPassword": "确认新密码",
+      "codePlaceholder": "验证码将发送至 {email}",
+      "verifyByCode": "忘记当前密码？使用邮箱验证码",
+      "verifyByPassword": "使用当前密码验证",
+      "passwordLength": "密码长度需为 {min} 到 {max} 个字符（中文等字符按多个计算）",
+      "passwordMismatch": "两次输入的密码不一致",
+      "currentPasswordIncorrect": "当前密码不正确",
+      "wechat": "微信",
+      "linked": "已关联",
+      "passwordCreated": "密码已设置",
+      "passwordChanged": "密码已修改",
+      "loadFailed": "加载账户信息失败"
+    },
+    "credits": {
+      "title": "积分",
+      "subtitle": "查看当前余额与收支记录",
+      "balance": "当前余额",
+      "transactions": "收支记录",
+      "time": "时间",
+      "kind": "类型",
+      "detail": "详情",
+      "tokens": "Token 用量",
+      "amount": "积分",
+      "kinds": {
+        "debit": "扣费",
+        "grant": "赠送",
+        "recharge": "充值"
+      },
+      "signUpGrant": "注册赠送",
+      "empty": "暂无记录。",
+      "loadMore": "加载更多",
+      "balanceFailed": "加载余额失败",
+      "transactionsFailed": "加载收支记录失败"
     }
   },
   "errors": {

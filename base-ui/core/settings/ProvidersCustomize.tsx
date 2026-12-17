@@ -22,7 +22,7 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { createProvider, getCatalogs, getProvider, ModelProvider, ProviderModel, updateProvider } from "./lib";
-import { Title } from "./Title";
+import { OverlayTitle } from "../layout/OverlayPage";
 
 const emptyModel = (): ProviderModel => ({ id: "", alias: "" });
 
@@ -278,7 +278,7 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
   };
 
   if (loading) {
-    return <Loading aria-label={t("settings.loading")} />;
+    return <Loading aria-label={t("overlay.loading")} />;
   }
 
   // The form's default values must come from the loaded provider, so never render it before the fetch resolves.
@@ -288,7 +288,7 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
 
   return (
     <>
-      <Title
+      <OverlayTitle
         title={providerId != null ? t("settings.providers.form.editTitle") : t("settings.providers.form.createTitle")}
         subTitle={
           providerId != null ? t("settings.providers.form.editSubtitle") : t("settings.providers.form.createSubtitle")
@@ -375,10 +375,10 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
         </KindSection>
         <div className="mt-4 flex gap-4">
           <Button variant="inverse" className="min-w-32" type="submit" isPending={pending}>
-            {t("settings.save")}
+            {t("overlay.save")}
           </Button>
           <Button className="min-w-32" variant="outline" onClick={() => router.back()} isDisabled={pending}>
-            {t("settings.cancel")}
+            {t("overlay.cancel")}
           </Button>
         </div>
       </Form>

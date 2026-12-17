@@ -8,8 +8,8 @@ import { Button } from "hero-next/ui/Button";
 import { ChevronDownIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, PowerIcon, Trash2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { OverlayTitle } from "../layout/OverlayPage";
 import { deleteProvider, getProviders, ModelProvider, updateProvider } from "./lib";
-import { Title } from "./Title";
 
 function ProviderRow({
   provider,
@@ -82,7 +82,13 @@ function ProviderRow({
           <ChevronDownIcon className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
         </Button>
         <Dropdown>
-          <Button isIconOnly size="sm" variant="ghost" aria-label={t("settings.providers.actions")} isDisabled={pending}>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label={t("settings.providers.actions")}
+            isDisabled={pending}
+          >
             <MoreHorizontalIcon className="size-4" />
           </Button>
           <Dropdown.Popover placement="bottom end">
@@ -106,7 +112,9 @@ function ProviderRow({
                 textValue={provider.enabled ? t("settings.providers.disable") : t("settings.providers.enable")}
               >
                 <PowerIcon className="text-muted size-4 shrink-0" />
-                <Label>{provider.enabled ? t("settings.providers.disable") : t("settings.providers.enable")}</Label>
+                <Label>
+                  {provider.enabled ? t("settings.providers.disable") : t("settings.providers.enable")}
+                </Label>
               </Dropdown.Item>
               <Dropdown.Item id="delete" textValue={t("settings.providers.delete")} variant="danger">
                 <Trash2Icon className="text-danger size-4 shrink-0" />
@@ -146,7 +154,7 @@ function ProviderRow({
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button slot="close" variant="tertiary">
-                {t("settings.cancel")}
+                {t("overlay.cancel")}
               </Button>
               <Button slot="close" variant="danger" onPress={() => void handleDelete()}>
                 {t("settings.providers.delete")}
@@ -179,14 +187,14 @@ export function ProvidersPageContent() {
 
   return (
     <>
-      <Title title={t("settings.providers.title")} subTitle={t("settings.providers.subtitle")} />
+      <OverlayTitle title={t("settings.providers.title")} subTitle={t("settings.providers.subtitle")} />
       <Button onClick={() => router.push("/settings/providers/customize")}>
         <PlusIcon className="size-4" />
         {t("settings.providers.add")}
       </Button>
       <p className="text-muted-foreground mt-8 mb-3 text-base">{t("settings.providers.connected")}</p>
       {providers === null ? (
-        <Loading aria-label={t("settings.loading")} />
+        <Loading aria-label={t("overlay.loading")} />
       ) : providers.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("settings.providers.empty")}</p>
       ) : (
