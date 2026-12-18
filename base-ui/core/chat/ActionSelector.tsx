@@ -15,7 +15,7 @@ import {
 import { DropdownItemEnd } from "hero-next/layout";
 import {
   ChevronRightIcon,
-  GaugeIcon,
+  CircleGaugeIcon,
   HammerIcon,
   ImageIcon,
   ImagesIcon,
@@ -209,7 +209,7 @@ export function ImageQualitySelector() {
   return (
     <Dropdown>
       <Button size="sm" variant="ghost" aria-label={t("chat.imageQuality")} className="text-muted gap-1.5">
-        <GaugeIcon className="size-4" />
+        <CircleGaugeIcon className="size-4" />
         {t(selected.label)}
       </Button>
       <Dropdown.Popover placement="top left" className="w-44 min-w-0 md:min-w-0">

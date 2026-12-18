@@ -1,9 +1,10 @@
-export type ModelLab = "deepseek" | "zai" | "moonshot" | "qwen" | "tencent" | "anthropic" | "openai" | "google";
+export type ModelLab =
+  "deepseek" | "z-ai" | "moonshotai" | "qwen" | "tencent" | "anthropic" | "openai" | "google";
 
 export const labNames: Record<ModelLab, string> = {
   anthropic: "Anthropic",
-  zai: "Z.ai",
-  moonshot: "Moonshot",
+  "z-ai": "Z.ai",
+  moonshotai: "Moonshot",
   qwen: "Qwen",
   tencent: "Tencent",
   openai: "OpenAI",

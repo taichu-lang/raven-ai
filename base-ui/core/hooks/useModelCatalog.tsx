@@ -18,7 +18,13 @@ export interface ProviderGroup {
   models: ModelCatalog[];
 }
 
-export function useModelCatalog(kind: ModelKind = "text") {
+/**
+ * The list to load: `models` are the models the user can use (builtin and of the custom providers), `catalogs`
+ * are all the models supported by the system.
+ */
+export type ModelSource = "models" | "catalogs";
+
+export function useModelCatalog(kind: ModelKind = "text", source: ModelSource = "models") {
   const request = useFetch();
   const [models, setModels] = useState<ModelCatalog[]>([]);
   const [providerNames, setProviderNames] = useState<Map<number, string>>(new Map());
@@ -29,7 +35,7 @@ export function useModelCatalog(kind: ModelKind = "text") {
     const load = async () => {
       // Silent, as the list loads in the background: the selector is just empty on a failure.
       const options = { signal: controller.signal, silent: true };
-      const result = await request<ModelCatalog[]>("/api/v1/models", options);
+      const result = await request<ModelCatalog[]>(`/api/v1/${source}`, options);
       if (controller.signal.aborted) {
         return;
       }
@@ -51,7 +57,7 @@ export function useModelCatalog(kind: ModelKind = "text") {
     };
     load();
     return () => controller.abort();
-  }, [request]);
+  }, [request, source]);
 
   const filtered = useMemo(() => models.filter((m) => modelKind(m) === kind), [models, kind]);
   const groups = useMemo(() => groupModelsByFamily(filtered.filter((m) => !m.provider_id)), [filtered]);

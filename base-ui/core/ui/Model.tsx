@@ -18,13 +18,13 @@ export function ModelIcon({ lab, className }: { lab: ModelLab; className?: strin
       return <OpenAIIcon className={className} />;
     case "deepseek":
       return <DeepSeekIcon className={className} />;
-    case "moonshot":
+    case "moonshotai":
       return <MoonShotIcon className={className} />;
     case "qwen":
       return <QwenIcon className={className} />;
     case "tencent":
       return <TencentIcon className={className} />;
-    case "zai":
+    case "z-ai":
       return <ZaiIcon className={className} />;
   }
 }
