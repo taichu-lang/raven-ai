@@ -57,6 +57,8 @@
     "profile": "个人中心",
     "settings": "设置",
     "signOut": "退出登录",
+    "docs": "帮助文档",
+    "feedback": "问题反馈",
     "plan": "个人免费版",
     "preferences": "偏好设置",
     "language": "语言",
@@ -223,7 +225,6 @@
       },
       "signUpGrant": "注册赠送",
       "empty": "暂无记录。",
-      "loadMore": "加载更多",
       "balanceFailed": "加载余额失败",
       "transactionsFailed": "加载收支记录失败"
     }

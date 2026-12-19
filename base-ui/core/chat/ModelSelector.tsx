@@ -3,7 +3,7 @@
 import { Dropdown, Label, Skeleton, Switch, Tooltip } from "@heroui/react";
 import { useGenerativeMode } from "base-ui/hooks/useGenerativeMode";
 import { useModelCatalog } from "base-ui/hooks/useModelCatalog";
-import { isSameModel, modelKey, ModelKind, modelRefOf } from "base-ui/types/models";
+import { isSameModel, labNames, modelKey, ModelKind, modelRefOf } from "base-ui/types/models";
 import { ChatComposeButton } from "hero-next/chat";
 import { DropdownItemEnd } from "hero-next/layout";
 import { BoxIcon, ChevronRightIcon } from "lucide-react";
@@ -34,7 +34,7 @@ export function ModelSelector({ kind = "text" }: { kind?: ModelKind }) {
   }, [stale, setModel]);
 
   const menus = [
-    ...groups.map(([family, models]) => ({ key: family, label: family, models })),
+    ...groups.map(([lab, models]) => ({ key: `lab:${lab}`, label: labNames[lab] ?? lab, models })),
     ...providerGroups.map(({ id, name, models }) => ({ key: `provider:${id}`, label: name, models })),
   ];
 

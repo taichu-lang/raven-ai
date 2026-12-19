@@ -57,6 +57,8 @@
     "profile": "Profile",
     "settings": "Settings",
     "signOut": "Sign out",
+    "docs": "Help docs",
+    "feedback": "Feedback",
     "plan": "Personal Free",
     "preferences": "Preferences",
     "language": "Language",
@@ -223,7 +225,6 @@
       },
       "signUpGrant": "Sign-up grant",
       "empty": "No records yet.",
-      "loadMore": "Load more",
       "balanceFailed": "Failed to load the balance",
       "transactionsFailed": "Failed to load the history"
     }

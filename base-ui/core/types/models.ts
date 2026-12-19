@@ -39,7 +39,6 @@ export interface ModelCatalog {
   id: string;
   name: string;
   description: string;
-  family: string;
   reasoning: boolean;
   reasoning_options: ReasoningOption[];
   tool_call: boolean;
@@ -82,14 +81,6 @@ export type ModelKind = "text" | "image";
 /** Derives the kind of a model from its output modalities. */
 export function modelKind(model: ModelCatalog): ModelKind {
   return model.modalities?.output?.includes("image") ? "image" : "text";
-}
-
-export function groupModelsByFamily(models: ModelCatalog[]): [string, ModelCatalog[]][] {
-  const groups = new Map<string, ModelCatalog[]>();
-  for (const m of models) {
-    groups.set(m.family, [...(groups.get(m.family) ?? []), m]);
-  }
-  return [...groups];
 }
 
 export function groupModelsByLab(models: ModelCatalog[]): [ModelLab, ModelCatalog[]][] {

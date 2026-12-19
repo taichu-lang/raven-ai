@@ -1,13 +1,7 @@
 "use client";
 
 import { useFetch } from "base-ui/platform";
-import {
-  groupModelsByFamily,
-  groupModelsByLab,
-  ModelCatalog,
-  modelKind,
-  ModelKind,
-} from "base-ui/types/models";
+import { groupModelsByLab, ModelCatalog, modelKind, ModelKind } from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
 import { getProviders } from "../settings/lib";
 
@@ -60,7 +54,7 @@ export function useModelCatalog(kind: ModelKind = "text", source: ModelSource = 
   }, [request, source]);
 
   const filtered = useMemo(() => models.filter((m) => modelKind(m) === kind), [models, kind]);
-  const groups = useMemo(() => groupModelsByFamily(filtered.filter((m) => !m.provider_id)), [filtered]);
+  const groups = useMemo(() => groupModelsByLab(filtered.filter((m) => !m.provider_id)), [filtered]);
   const providerGroups = useMemo(() => {
     const byId = new Map<number, ProviderGroup>();
     for (const m of filtered) {

@@ -1,9 +1,9 @@
 "use client";
 
+import { OverlayMenuGroup, OverlaySidebarHeader } from "base-ui/layout";
 import { MenuItem, Sidebar, SidebarProvider } from "hero-next/layout";
 import { CreditCardMinusIcon, UserRoundIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { OverlayMenuGroup, OverlaySidebarHeader } from "../layout/OverlayPage";
 
 function ProfileSidebar() {
   const t = useTranslations();
@@ -39,7 +39,8 @@ export function ProfileLayout({ children }: { children: React.ReactNode }) {
             <p className="truncate text-sm">{t("profile.title")}</p>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto py-4">
-            <div className="mx-auto flex w-full max-w-5xl flex-col px-4 md:px-6">{children}</div>
+            {/* `min-h-full` lets a page fill the height left, ex: the credits table scrolls inside itself. */}
+            <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col px-4 md:px-6">{children}</div>
           </div>
         </div>
       </div>

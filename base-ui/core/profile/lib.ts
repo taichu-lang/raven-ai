@@ -1,6 +1,7 @@
 import type { ApiFetch } from "base-ui/platform";
 import { EmptyPayload } from "base-ui/types/api";
 import { AuthMethod, EmailCredential, OTPCredential } from "base-ui/types/profile";
+import { PageQuery, pageSearchParams, Pagination } from "hero-next/pagination";
 
 /**
  * A login method enabled for the user. `name` is the account it is bound to: the email or the WeChat nickname.
@@ -71,14 +72,9 @@ export function getBalance(request: ApiFetch, signal?: AbortSignal) {
   });
 }
 
-/** Newest first; `from` is the id of the last transaction of the previous page. */
-export function getTransactions(request: ApiFetch, from?: number, signal?: AbortSignal) {
-  const query = new URLSearchParams({ limit: String(TRANSACTION_PAGE_SIZE) });
-  if (from) {
-    query.set("from", String(from));
-  }
-
-  return request<CreditTransaction[]>(`/api/v1/billing/transactions?${query}`, {
+/** Newest first. */
+export function getTransactions(request: ApiFetch, query: PageQuery, signal?: AbortSignal) {
+  return request<Pagination<CreditTransaction>>(`/api/v1/billing/transactions?${pageSearchParams(query)}`, {
     errorKey: "profile.credits.transactionsFailed",
     signal,
   });

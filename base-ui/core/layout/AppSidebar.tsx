@@ -8,17 +8,20 @@ import { usePreference } from "base-ui/hooks/usePreference";
 import { useFetch, useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
 import { getUserName } from "base-ui/types/profile";
+import { useMobile } from "hero-next/hooks/useMobile";
 import { usePathname, useRouter } from "hero-next/i18n/navigation";
 import { InfiniteScrollView, InfiniteScrollViewHandle, Item, MenuItem, Sidebar } from "hero-next/layout";
-import { useMobile } from "hero-next/hooks/useMobile";
 import { useTheme } from "hero-next/theme";
 import {
+  ArrowUpRightIcon,
   BlocksIcon,
+  BookOpenIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   LanguagesIcon,
   LogOutIcon,
   MenuIcon,
+  MessageCircleReplyIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
   SettingsIcon,
@@ -27,9 +30,9 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type Key, type ReactNode, useEffect, useRef } from "react";
-import { saveReturnPath } from "./OverlayPage";
 import { Logo } from "../ui/Logo";
 import { getConversations } from "./lib";
+import { saveReturnPath } from "./OverlayPage";
 
 /**
  * Restores the persisted preference on first load: rehydrates the preference and
@@ -235,10 +238,9 @@ function ProfileDropdown() {
   const user = useAuth((s) => s.user);
   const { logout } = useAuthExt();
   const isMobile = useMobile();
-  // Navigate with the locale-aware router: a plain href such as "/settings" has no locale prefix, which web's
-  // proxy adds but the desktop app (static export, no middleware) cannot, so it would hit [locale]=settings.
   const router = useRouter();
   const pathname = usePathname();
+  const locale = useLocale();
 
   // For the pages outside the app shell, whose sidebar leads back here.
   const leaveTo = (path: string) => {
@@ -290,6 +292,20 @@ function ProfileDropdown() {
               {t("sidebar.settings")}
             </Dropdown.Item>
           )}
+          <Separator className="my-0.5" />
+          {/* The arrow shows only while the item is hovered or keyboard-focused. */}
+          <Dropdown.Item
+            id="docs"
+            href={`https://ravenfeed.tech/${locale}/docs/agent`}
+            target="_blank"
+            className="group"
+          >
+            <BookOpenIcon className="text-muted size-4 shrink-0" /> {t("sidebar.docs")}
+            <ArrowUpRightIcon className="text-muted ms-auto size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+          </Dropdown.Item>
+          <Dropdown.Item id="feedback">
+            <MessageCircleReplyIcon className="text-muted size-4 shrink-0" /> {t("sidebar.feedback")}
+          </Dropdown.Item>
           <Separator className="my-0.5" />
           <Dropdown.Item id="signOut" className="text-danger hover:bg-danger-soft-hover">
             <LogOutIcon className="text-danger size-4 shrink-0" />
