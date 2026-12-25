@@ -1,7 +1,8 @@
 "server-only";
 
-import { buildAuthHeader } from "base-ui/platform/cookie";
 import { NextRequest, NextResponse } from "next/server";
+
+import { buildServerHeaders } from "@/platform/header";
 
 // Lists the media library of the user.
 export async function GET(request: NextRequest) {
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
 
   const url = new URL(`${serverUrl}/api/v1/media${request.nextUrl.search}`);
 
-  const auth = await buildAuthHeader();
+  const auth = await buildServerHeaders();
   const response = await fetch(url, { method: "GET", headers: auth });
 
   return NextResponse.json(await response.json(), { status: response.status });
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.error();
   }
 
-  const headers = new Headers(await buildAuthHeader());
+  const headers = new Headers(await buildServerHeaders());
 
   headers.set("Content-Type", request.headers.get("Content-Type") ?? "");
   const response = await fetch(`${serverUrl}/api/v1/media`, {

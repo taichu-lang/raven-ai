@@ -65,6 +65,34 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      # The local agent sidecar (agentd) is built from raven-agents-pro, a private repository. The token needs
+      # read access to it and to its raven-agents submodule, whose ssh url checkout turns into https.
+      # RAVEN_AGENTS_PRO_REF pins the commit, tag or branch to build; unset, the default branch.
+      - uses: actions/checkout@v4
+        with:
+          repository: taichu-lang/raven-agents-pro
+          ref: ${{ vars.RAVEN_AGENTS_PRO_REF }}
+          path: raven-agents-pro
+          token: ${{ secrets.RAVEN_AGENTS_PRO_TOKEN }}
+          submodules: recursive
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-agents-pro/go.mod
+          cache-dependency-path: raven-agents-pro/go.sum
+
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # An empty target (the linux build) is the host triple.
+      - name: Build the local agent sidecar
+        env:
+          RAVEN_AGENTS_PRO_DIR: ${{ github.workspace }}/raven-agents-pro
+          TRIPLE: ${{ matrix.target }}
+        run: bun run app:agent
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

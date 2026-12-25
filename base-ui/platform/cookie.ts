@@ -36,12 +36,3 @@ export async function clearSessionToken() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE);
 }
-
-export async function buildAuthHeader(): Promise<HeadersInit> {
-  const token = await getSessionToken();
-  if (token) {
-    return { Authorization: `Bearer ${token}` };
-  }
-
-  return {};
-}

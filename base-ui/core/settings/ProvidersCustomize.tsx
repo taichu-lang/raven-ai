@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Description,
   FieldError,
   Form,
   Header,
@@ -21,7 +22,18 @@ import { Button } from "hero-next/ui/Button";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { createProvider, getCatalogs, getProvider, ModelProvider, ProviderModel, updateProvider } from "./lib";
+import {
+  createProvider,
+  getCatalogs,
+  getProvider,
+  imageProtocols,
+  ModelProvider,
+  ProviderEndpoints,
+  ProviderModel,
+  ProviderProtocol,
+  textProtocols,
+  updateProvider,
+} from "./lib";
 import { OverlayTitle } from "../layout/OverlayPage";
 
 const emptyModel = (): ProviderModel => ({ id: "", alias: "" });
@@ -153,7 +165,9 @@ function Models({
   );
 }
 
-/** The endpoints and the models of one kind; the content is only rendered while the kind is enabled. */
+/**
+ * The protocol, the paths and the models of one kind; the content is only rendered while the kind is enabled.
+ */
 function KindSection({
   title,
   description,
@@ -187,6 +201,97 @@ function KindSection({
   );
 }
 
+/** Joins the base url and a path the way the server does. */
+const joinUrl = (baseUrl: string, path: string) =>
+  `${baseUrl.trim().replace(/\/+$/, "")}/${path.trim().replace(/^\/+/, "")}`;
+
+/** A resource path under the base url, with the full address below it. */
+function PathField({
+  name,
+  label,
+  defaultValue,
+  baseUrl,
+}: {
+  name: string;
+  label: string;
+  defaultValue: string;
+  baseUrl: string;
+}) {
+  const t = useTranslations();
+  const [path, setPath] = useState(defaultValue);
+
+  return (
+    <TextField
+      isRequired
+      name={name}
+      value={path}
+      onChange={setPath}
+      validate={(value) =>
+        value === "" || value.trim().startsWith("/") ? null : t("settings.providers.form.pathInvalid")
+      }
+    >
+      <Label>{label}</Label>
+      <Input />
+      {baseUrl.trim() && path.trim() && (
+        <Description className="break-all">{joinUrl(baseUrl, path)}</Description>
+      )}
+      <FieldError />
+    </TextField>
+  );
+}
+
+/** The path of a protocol that has a fixed one: only shown, not submitted. */
+function FixedPathField({ label, path, baseUrl }: { label: string; path: string; baseUrl: string }) {
+  return (
+    <TextField isDisabled value={path}>
+      <Label>{label}</Label>
+      <Input />
+      {baseUrl.trim() && <Description className="break-all">{joinUrl(baseUrl, path)}</Description>}
+    </TextField>
+  );
+}
+
+function ProtocolSelect({
+  name,
+  value,
+  protocols,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  protocols: ProviderProtocol[];
+  onChange: (id: string) => void;
+}) {
+  const t = useTranslations();
+
+  return (
+    <Select
+      isRequired
+      name={name}
+      value={value}
+      onChange={(key) => key && onChange(String(key))}
+      placeholder={t("settings.providers.form.protocolPlaceholder")}
+    >
+      <Label>{t("settings.providers.form.protocol")}</Label>
+      <Select.Trigger>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {protocols.map((protocol) => (
+            <ListBox.Item key={protocol.id} id={protocol.id} textValue={protocol.name}>
+              {protocol.name}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+      <FieldError />
+    </Select>
+  );
+}
+
 export function ProvidersCustomize({ providerId }: { providerId?: number }) {
   const t = useTranslations();
   const router = useRouter();
@@ -195,6 +300,9 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
   const [catalogs, setCatalogs] = useState<ModelCatalog[]>([]);
   const [loading, setLoading] = useState(true);
   const [textEnabled, setTextEnabled] = useState(true);
+  const [textProtocol, setTextProtocol] = useState("responses");
+  const [imageProtocol, setImageProtocol] = useState("images");
+  const [baseUrl, setBaseUrl] = useState("");
   const [imageEnabled, setImageEnabled] = useState(false);
   const [textModels, setTextModels] = useState<ProviderModel[]>([emptyModel()]);
   const [imageModels, setImageModels] = useState<ProviderModel[]>([emptyModel()]);
@@ -217,10 +325,16 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
       if (providerResult?.ok) {
         const loaded = providerResult.data;
         // The stored list is flat, the kind of a model comes from its catalog entry.
-        const imageIds = new Set(catalogs.filter((model) => modelKind(model) === "image").map((model) => model.id));
+        const imageIds = new Set(
+          catalogs.filter((model) => modelKind(model) === "image").map((model) => model.id),
+        );
         setProvider(loaded);
-        setTextEnabled(loaded.chat_url !== "");
-        setImageEnabled(loaded.image_gen_url !== "");
+        setBaseUrl(loaded.base_url);
+        const { text, image } = loaded.endpoints;
+        setTextEnabled(text != null);
+        setTextProtocol(text?.protocol ?? "responses");
+        setImageEnabled(image != null);
+        setImageProtocol(image?.protocol ?? "images");
         setTextModels(rowsOf(loaded.models.filter((model) => !imageIds.has(model.id))));
         setImageModels(rowsOf(loaded.models.filter((model) => imageIds.has(model.id))));
       }
@@ -253,13 +367,23 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
     const formData = new FormData(event.currentTarget);
     const field = (name: string) => String(formData.get(name) ?? "").trim();
     const apiKey = field("api_key");
-    // The fields of a disabled section are not rendered, so they are sent empty, which clears them.
+    // A disabled kind is left out, which turns it off. The path fields are not rendered for the protocols with
+    // a fixed path.
+    const path = (name: string) => field(name) || undefined;
+    const endpoints: ProviderEndpoints = {
+      ...(textEnabled && { text: { protocol: textProtocol, path: path("text_path") } }),
+      ...(imageEnabled && {
+        image: {
+          protocol: imageProtocol,
+          gen_path: path("image_gen_path"),
+          edit_path: path("image_edit_path"),
+        },
+      }),
+    };
     const input = {
       name: field("name"),
-      protocol: field("protocol"),
-      chat_url: field("chat_url"),
-      image_gen_url: field("image_gen_url"),
-      image_edit_url: field("image_edit_url"),
+      base_url: field("base_url"),
+      endpoints,
       models: [...text, ...image],
     };
 
@@ -286,18 +410,30 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
     return <p className="text-muted-foreground text-sm">{t("settings.providers.loadFailed")}</p>;
   }
 
+  const textFixedPath = textProtocols.find(({ id }) => id === textProtocol)?.fixedPath;
+  const imageFixedPath = imageProtocols.find(({ id }) => id === imageProtocol)?.fixedPath;
+
   return (
     <>
       <OverlayTitle
-        title={providerId != null ? t("settings.providers.form.editTitle") : t("settings.providers.form.createTitle")}
+        title={
+          providerId != null ? t("settings.providers.form.editTitle") : t("settings.providers.form.createTitle")
+        }
         subTitle={
-          providerId != null ? t("settings.providers.form.editSubtitle") : t("settings.providers.form.createSubtitle")
+          providerId != null
+            ? t("settings.providers.form.editSubtitle")
+            : t("settings.providers.form.createSubtitle")
         }
       />
       <Form className="flex w-full flex-col gap-4" onSubmit={handleSubmit}>
         <TextField isRequired name="name" defaultValue={provider?.name}>
           <Label>{t("settings.providers.form.name")}</Label>
           <Input placeholder={t("settings.providers.form.namePlaceholder")} />
+          <FieldError />
+        </TextField>
+        <TextField isRequired type="url" name="base_url" value={baseUrl} onChange={setBaseUrl}>
+          <Label>{t("settings.providers.form.baseUrl")}</Label>
+          <Input placeholder="https://api.openai.com" />
           <FieldError />
         </TextField>
         <TextField isRequired={providerId == null} name="api_key">
@@ -319,36 +455,26 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
           enabled={textEnabled}
           onEnabledChange={setTextEnabled}
         >
-          <Select
-            isRequired
-            name="protocol"
-            defaultValue={provider?.protocol || "responses"}
-            placeholder={t("settings.providers.form.protocolPlaceholder")}
-          >
-            <Label>{t("settings.providers.form.protocol")}</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                <ListBox.Item id="responses" textValue="OpenAI Responses API">
-                  OpenAI Responses API
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-                <ListBox.Item id="claude" textValue="Claude Messages API">
-                  Claude Messages API
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              </ListBox>
-            </Select.Popover>
-            <FieldError />
-          </Select>
-          <TextField isRequired name="chat_url" defaultValue={provider?.chat_url}>
-            <Label>{t("settings.providers.form.chatUrl")}</Label>
-            <Input placeholder="https://api.deepseek.com/v1/responses" />
-            <FieldError />
-          </TextField>
+          <ProtocolSelect
+            name="text_protocol"
+            value={textProtocol}
+            protocols={textProtocols}
+            onChange={setTextProtocol}
+          />
+          {textFixedPath ? (
+            <FixedPathField
+              label={t("settings.providers.form.textPath")}
+              path={textFixedPath}
+              baseUrl={baseUrl}
+            />
+          ) : (
+            <PathField
+              name="text_path"
+              label={t("settings.providers.form.textPath")}
+              baseUrl={baseUrl}
+              defaultValue={provider?.endpoints.text?.path || "/v1/responses"}
+            />
+          )}
           <Models
             models={textModels}
             catalogs={catalogs.filter((model) => modelKind(model) === "text")}
@@ -361,17 +487,39 @@ export function ProvidersCustomize({ providerId }: { providerId?: number }) {
           enabled={imageEnabled}
           onEnabledChange={setImageEnabled}
         >
-          <TextField isRequired name="image_gen_url" defaultValue={provider?.image_gen_url}>
-            <Label>{t("settings.providers.form.imageGenUrl")}</Label>
-            <Input placeholder="https://api.openai.com/v1/images/generations" />
-            <FieldError />
-          </TextField>
-          <TextField isRequired name="image_edit_url" defaultValue={provider?.image_edit_url}>
-            <Label>{t("settings.providers.form.imageEditUrl")}</Label>
-            <Input placeholder="https://api.openai.com/v1/images/edits" />
-            <FieldError />
-          </TextField>
-          <Models models={imageModels} catalogs={catalogs.filter((model) => modelKind(model) === "image")} onChange={setImageModels} />
+          <ProtocolSelect
+            name="image_protocol"
+            value={imageProtocol}
+            protocols={imageProtocols}
+            onChange={setImageProtocol}
+          />
+          {imageFixedPath ? (
+            <FixedPathField
+              label={t("settings.providers.form.imagePath")}
+              path={imageFixedPath}
+              baseUrl={baseUrl}
+            />
+          ) : (
+            <>
+              <PathField
+                name="image_gen_path"
+                label={t("settings.providers.form.imageGenPath")}
+                baseUrl={baseUrl}
+                defaultValue={provider?.endpoints.image?.gen_path || "/v1/images/generations"}
+              />
+              <PathField
+                name="image_edit_path"
+                label={t("settings.providers.form.imageEditPath")}
+                baseUrl={baseUrl}
+                defaultValue={provider?.endpoints.image?.edit_path || "/v1/images/edits"}
+              />
+            </>
+          )}
+          <Models
+            models={imageModels}
+            catalogs={catalogs.filter((model) => modelKind(model) === "image")}
+            onChange={setImageModels}
+          />
         </KindSection>
         <div className="mt-4 flex gap-4">
           <Button variant="inverse" className="min-w-32" type="submit" isPending={pending}>

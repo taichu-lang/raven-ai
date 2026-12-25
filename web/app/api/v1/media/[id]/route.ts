@@ -1,7 +1,8 @@
 "server-only";
 
-import { buildAuthHeader } from "base-ui/platform/cookie";
 import { NextRequest, NextResponse } from "next/server";
+
+import { buildServerHeaders } from "@/platform/header";
 
 async function forward(method: "GET" | "DELETE", id: string) {
   const serverUrl = process.env.SERVER_URL;
@@ -10,7 +11,7 @@ async function forward(method: "GET" | "DELETE", id: string) {
     return NextResponse.error();
   }
 
-  const auth = await buildAuthHeader();
+  const auth = await buildServerHeaders();
   const response = await fetch(`${serverUrl}/api/v1/media/${encodeURIComponent(id)}`, {
     method,
     headers: auth,

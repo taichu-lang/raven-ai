@@ -1,7 +1,9 @@
 "server-only";
 
-import { buildAuthHeader, clearSessionToken } from "base-ui/platform/cookie";
+import { clearSessionToken } from "base-ui/platform/cookie";
 import { NextResponse } from "next/server";
+
+import { buildServerHeaders } from "@/platform/header";
 
 // Returns the current user of the session cookie. The token is attached here, so it never reaches the browser
 // scripts.
@@ -12,7 +14,7 @@ export async function GET() {
     return NextResponse.error();
   }
 
-  const auth = await buildAuthHeader();
+  const auth = await buildServerHeaders();
   const response = await fetch(`${serverUrl}/api/v1/auth/me`, {
     headers: auth,
   });

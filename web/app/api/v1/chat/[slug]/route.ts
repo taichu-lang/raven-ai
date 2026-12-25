@@ -1,7 +1,8 @@
 "server-only";
 
-import { buildAuthHeader } from "base-ui/platform/cookie";
 import { NextRequest, NextResponse } from "next/server";
+
+import { buildServerHeaders } from "@/platform/header";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const serverUrl = process.env.SERVER_URL;
@@ -11,13 +12,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const { slug } = await params;
-  const headers = Object.fromEntries(request.headers);
+  // Headers.set replaces case insensitively, so what the browser sent for the server headers (ex: X-App-Type)
+  // is overridden rather than joined with them.
+  const headers = new Headers(request.headers);
 
-  const auth = await buildAuthHeader();
+  for (const [name, value] of Object.entries(await buildServerHeaders())) {
+    headers.set(name, value);
+  }
+
   // The query carries the provider_id of a model served by a custom provider.
   const upstream = await fetch(`${serverUrl}/api/v1/chat/${slug}${request.nextUrl.search}`, {
     method: "POST",
-    headers: { ...headers, ...auth },
+    headers,
     body: await request.text(),
     signal: request.signal,
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { EventStreamContentType, fetchEventSource } from "@microsoft/fetch-event-source";
 import { useRavenPlatform } from "base-ui/platform";
 import { Conversation } from "base-ui/types/chat";
 import { ModelKind } from "base-ui/types/models";
@@ -293,6 +293,16 @@ export function useEventSource() {
               console.log("on message: ", ev.event, ev.data);
               break;
           }
+        },
+        async onopen(response) {
+          if (response.ok && response.headers.get("content-type")?.startsWith(EventStreamContentType)) {
+            return;
+          }
+
+          // A request refused before the turn starts gets a JSON answer when the api is called directly
+          // (desktop); the web route turns it into an error event instead. Keep the status and the body.
+          const body = await response.text().catch(() => "");
+          throw new Error(`chat request refused: ${response.status} ${body}`);
         },
         onclose() {
           // close streaming.

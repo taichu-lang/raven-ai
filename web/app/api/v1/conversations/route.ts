@@ -1,7 +1,8 @@
 "server-only";
 
-import { buildAuthHeader } from "base-ui/platform/cookie";
 import { NextRequest, NextResponse } from "next/server";
+
+import { buildServerHeaders } from "@/platform/header";
 
 export async function GET(request: NextRequest) {
   const serverUrl = process.env.SERVER_URL;
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   }
 
   const url = new URL(`${serverUrl}/api/v1/conversations${request.nextUrl.search}`);
-  const auth = await buildAuthHeader();
+  const auth = await buildServerHeaders();
   const response = await fetch(url, {
     method: "GET",
     headers: auth,

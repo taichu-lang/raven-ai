@@ -9,7 +9,18 @@ import { ChevronDownIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, PowerIcon, T
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { OverlayTitle } from "../layout/OverlayPage";
-import { deleteProvider, getProviders, ModelProvider, updateProvider } from "./lib";
+import {
+  deleteProvider,
+  getProviders,
+  imageProtocols,
+  ModelProvider,
+  ProviderProtocol,
+  textProtocols,
+  updateProvider,
+} from "./lib";
+
+const protocolName = (protocols: ProviderProtocol[], id: string) =>
+  protocols.find((protocol) => protocol.id === id)?.name ?? id;
 
 function ProviderRow({
   provider,
@@ -59,14 +70,15 @@ function ProviderRow({
             />
             {provider.name}
           </p>
-          {provider.chat_url && (
+          <span className="text-muted-foreground truncate text-xs">{provider.base_url}</span>
+          {provider.endpoints.text && (
             <span className="text-muted-foreground truncate text-xs">
-              {t("settings.providers.text")} · {provider.chat_url}
+              {t("settings.providers.text")} · {protocolName(textProtocols, provider.endpoints.text.protocol)}
             </span>
           )}
-          {provider.image_gen_url && (
+          {provider.endpoints.image && (
             <span className="text-muted-foreground truncate text-xs">
-              {t("settings.providers.image")} · {provider.image_gen_url}
+              {t("settings.providers.image")} · {protocolName(imageProtocols, provider.endpoints.image.protocol)}
             </span>
           )}
         </div>

@@ -2,6 +2,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
+import { appHeaders } from "@/platform/header";
+
 // Streams the content of a media. The signature of the url authorizes it, so no auth header is added: the url
 // keeps working wherever the <img> tag loads it from.
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -14,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   const url = new URL(`${serverUrl}/api/v1/media/${encodeURIComponent(id)}/content${request.nextUrl.search}`);
 
-  const upstream = await fetch(url, { method: "GET" });
+  const upstream = await fetch(url, { method: "GET", headers: appHeaders });
 
   if (!upstream.ok) {
     return new NextResponse(null, { status: upstream.status });

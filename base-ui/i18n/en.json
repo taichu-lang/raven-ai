@@ -161,12 +161,15 @@
         "apiKeyKeepHint": "leave blank to keep {hint}",
         "apiKeyKeepCurrent": "leave blank to keep the current key",
         "textDescription": "Chat models",
-        "imageDescription": "Image models, served by an OpenAI Images compatible API",
+        "imageDescription": "Image generation and edit models",
         "protocol": "Protocol",
         "protocolPlaceholder": "api protocol",
-        "chatUrl": "Chat URL",
-        "imageGenUrl": "Image create URL",
-        "imageEditUrl": "Image edit URL",
+        "baseUrl": "Base URL",
+        "textPath": "Text generation path",
+        "imagePath": "Image generation and edit path",
+        "imageGenPath": "Image generation path",
+        "imageEditPath": "Image edit path",
+        "pathInvalid": "The path must start with /",
         "models": "Models",
         "modelId": "Model ID",
         "modelPlaceholder": "Select a model",
@@ -242,6 +245,7 @@
     "notFound": "It does not exist or has been deleted.",
     "system": "Service error. Try again later.",
     "unknown": "Something went wrong. Try again later.",
-    "otpIncorrect": "The code is incorrect or has expired."
+    "otpIncorrect": "The code is incorrect or has expired.",
+    "localAgent": "The local service failed to start. Please restart the app."
   }
 }

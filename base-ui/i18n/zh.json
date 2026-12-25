@@ -161,12 +161,15 @@
         "apiKeyKeepHint": "留空则继续使用 {hint}",
         "apiKeyKeepCurrent": "留空则继续使用当前的 Key",
         "textDescription": "对话模型",
-        "imageDescription": "图片模型，需兼容 OpenAI Images API",
+        "imageDescription": "图片生成和编辑模型",
         "protocol": "协议",
         "protocolPlaceholder": "选择 API 协议",
-        "chatUrl": "对话 URL",
-        "imageGenUrl": "图片生成 URL",
-        "imageEditUrl": "图片编辑 URL",
+        "baseUrl": "Base URL",
+        "textPath": "文本生成路径",
+        "imagePath": "图片生成和编辑路径",
+        "imageGenPath": "图片生成路径",
+        "imageEditPath": "图片编辑路径",
+        "pathInvalid": "路径必须以 / 开头",
         "models": "模型",
         "modelId": "模型 ID",
         "modelPlaceholder": "选择模型",
@@ -242,6 +245,7 @@
     "notFound": "内容不存在或已被删除。",
     "system": "服务异常，请稍后重试。",
     "unknown": "操作失败，请稍后重试。",
-    "otpIncorrect": "验证码错误或已过期。"
+    "otpIncorrect": "验证码错误或已过期。",
+    "localAgent": "本地服务启动失败，请重启应用后重试。"
   }
 }

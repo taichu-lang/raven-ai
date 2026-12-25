@@ -9,7 +9,8 @@ import { ApiFetch, ApiRequestInit, ApiResult, requestApi } from "./request";
 import { SkillsLoader } from "./skills";
 import { noopTokenStore, TokenStore } from "./token";
 
-export type DeviceType = "web" | "desktop";
+// Also the X-App-Type header value the api server receives; "app" is the mobile application.
+export type DeviceType = "web" | "desktop" | "app";
 
 export type Fetch = typeof fetch;
 
