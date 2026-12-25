@@ -17,6 +17,10 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
             args: '--target aarch64-apple-darwin --bundles app,dmg'
+          # Intel, cross-compiled on the arm64 runner.
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            args: '--target x86_64-apple-darwin --bundles app,dmg'
           - os: ubuntu-22.04
             target: ''
             args: '--bundles appimage'
@@ -36,6 +40,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri -> target
+          # The two macos builds would otherwise share one cache.
+          key: ${{ matrix.target }}
 
       - name: Install Linux dependencies
         if: startsWith(matrix.os, 'ubuntu')
