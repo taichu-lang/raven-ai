@@ -4,6 +4,7 @@ import { useFetch } from "base-ui/platform";
 import { groupModelsByLab, ModelCatalog, modelKind, ModelKind } from "base-ui/types/models";
 import { useEffect, useMemo, useState } from "react";
 import { getProviders } from "../settings/lib";
+import { useAuth } from "./useAuth";
 
 /** The models served by one custom provider of the user. */
 export interface ProviderGroup {
@@ -23,8 +24,13 @@ export function useModelCatalog(kind: ModelKind = "text", source: ModelSource = 
   const [models, setModels] = useState<ModelCatalog[]>([]);
   const [providerNames, setProviderNames] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState<boolean>(true);
+  const { user } = useAuth();
 
   useEffect(() => {
+    if (!user) {
+      return;
+    }
+
     const controller = new AbortController();
     const load = async () => {
       // Silent, as the list loads in the background: the selector is just empty on a failure.
@@ -51,7 +57,7 @@ export function useModelCatalog(kind: ModelKind = "text", source: ModelSource = 
     };
     load();
     return () => controller.abort();
-  }, [request, source]);
+  }, [user, request, source]);
 
   const filtered = useMemo(() => models.filter((m) => modelKind(m) === kind), [models, kind]);
   const groups = useMemo(() => groupModelsByLab(filtered.filter((m) => !m.provider_id)), [filtered]);
