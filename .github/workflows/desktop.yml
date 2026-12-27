@@ -62,13 +62,6 @@ jobs:
           "
           echo "version -> $VERSION"
 
-      - name: Check server URL
-        run: |
-          if [ -z "${{ vars.NEXT_PUBLIC_SERVER_URL }}" ]; then
-            echo "::error::Repository variable NEXT_PUBLIC_SERVER_URL is not set"
-            exit 1
-          fi
-
       - run: bun install --frozen-lockfile
 
       # The local agent sidecar (agentd) is built from raven-agents-pro, a private repository. The token needs
@@ -102,8 +95,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Inlined into the static bundle by `next build`; overrides .env.production
-          NEXT_PUBLIC_SERVER_URL: ${{ vars.NEXT_PUBLIC_SERVER_URL }}
         with:
           projectPath: app
           tauriScript: bun run tauri

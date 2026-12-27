@@ -20,6 +20,8 @@ use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 use tokio::sync::watch;
 
+use crate::config;
+
 const SIDECAR: &str = "raven-agent";
 const READY_PREFIX: &str = "READY ";
 const READY_TIMEOUT: Duration = Duration::from_secs(15);
@@ -39,8 +41,8 @@ pub struct AgentState {
 
 #[derive(Default)]
 struct Inner {
-    // The server the agent forwards to, and the url of the agent once it is ready; set by the first call.
-    started: Option<(String, watch::Receiver<Option<String>>)>,
+    // The url of the agent once it is ready; set by the first call.
+    started: Option<watch::Receiver<Option<String>>>,
     child: Option<CommandChild>,
 }
 
@@ -49,11 +51,11 @@ pub struct Endpoint {
     url: String,
 }
 
-// Returns the url of the local agent, starting it on the first call. `upstream` is the server url the webview
-// was built with; the agent keeps forwarding to the first one it was given.
+// Returns the url of the local agent, starting it on the first call. The server it forwards to comes from the
+// config of the app, see config.rs.
 #[tauri::command]
-pub async fn agent_endpoint(app: AppHandle, upstream: String) -> Result<Endpoint, String> {
-    let mut ready = start(&app, upstream)?;
+pub async fn agent_endpoint(app: AppHandle) -> Result<Endpoint, String> {
+    let mut ready = start(&app).inspect_err(|err| log(&app, err))?;
     let url = tokio::time::timeout(READY_TIMEOUT, async {
         loop {
             if let Some(url) = ready.borrow_and_update().clone() {
@@ -81,18 +83,16 @@ pub fn stop(app: &AppHandle) {
     }
 }
 
-fn start(app: &AppHandle, upstream: String) -> Result<watch::Receiver<Option<String>>, String> {
+fn start(app: &AppHandle) -> Result<watch::Receiver<Option<String>>, String> {
     let state = app.state::<AgentState>();
     let mut inner = state.inner.lock().map_err(|e| e.to_string())?;
-    if let Some((started, ready)) = &inner.started {
-        if *started != upstream {
-            return Err("the local agent already forwards to another server".to_string());
-        }
+    if let Some(ready) = &inner.started {
         return Ok(ready.clone());
     }
 
+    let upstream = config::load(app)?.upstream;
     let (sender, ready) = watch::channel(None);
-    inner.started = Some((upstream.clone(), ready.clone()));
+    inner.started = Some(ready.clone());
     tauri::async_runtime::spawn(supervise(app.clone(), upstream, sender));
 
     Ok(ready)

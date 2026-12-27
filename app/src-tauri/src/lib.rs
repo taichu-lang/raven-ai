@@ -1,4 +1,5 @@
 mod agent;
+mod config;
 mod token;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/

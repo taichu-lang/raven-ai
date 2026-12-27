@@ -24,6 +24,16 @@ This project uses [bun](https://bun.sh) as its package manager.
 
 ## Notes
 
+### The server of the desktop app
+
+The desktop app (`app/`) talks to `https://api.ravenfeed.tech` by default. To use another server, create `config.json` in the app data directory and restart the app:
+
+```json
+{ "upstream": "http://localhost:8001" }
+```
+
+The app data directory is `~/Library/Application Support/io.raven.ai` on macOS, `~/.local/share/io.raven.ai` on Linux and `%APPDATA%\io.raven.ai` on Windows. `bun run app:dev` reads the same file. If the file is invalid the local agent does not start; the reason is in `agent/logs/app.log`, in the same directory.
+
 ### No dynamic routes in the Tauri app
 
 The Tauri app (`app/`) uses Next.js with `output: "export"`, because Tauri cannot run a Next.js server. Every page must therefore be pre-rendered at build time, which rules out dynamic route segments whose values are only known at runtime, such as a conversation id (`/[locale]/[slug]`). Using one fails with `generateStaticParams() ... Missing: "slug"`, and client navigation falls back to a full page load that 404s.

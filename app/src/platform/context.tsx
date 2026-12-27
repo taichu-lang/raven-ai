@@ -17,9 +17,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const [agent, setAgent] = useState<AgentState>({ status: "starting" });
 
   useEffect(() => {
-    // Every request goes to the local agent, which forwards to the server the app was built with (inlined at
-    // build time from .env.development / .env.production).
-    invoke<AgentEndpoint>("agent_endpoint", { upstream: process.env.NEXT_PUBLIC_SERVER_URL! })
+    // Every request goes to the local agent, which forwards to the server set in the config of the desktop app
+    // (see `src-tauri/src/config.rs`).
+    invoke<AgentEndpoint>("agent_endpoint")
       .then(({ url }) => setAgent({ status: "ready", url }))
       // The rust side logs why the agent failed.
       .catch(() => setAgent({ status: "failed" }));
