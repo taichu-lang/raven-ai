@@ -1,7 +1,6 @@
 "use client";
 
 import { Button, Dropdown, Label, Tooltip } from "@heroui/react";
-import { useLoadSkills } from "base-ui/platform";
 import { ModelKind } from "base-ui/types/models";
 import {
   ChatComposeButton,
@@ -27,9 +26,10 @@ import {
   XIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useGenerativeMode } from "../hooks/useGenerativeMode";
 import { useModelCatalog } from "../hooks/useModelCatalog";
+import { useChatSkills } from "../skills/useChatSkills";
 import { MediaFileInput, MediaLibraryModal } from "./Attachments";
 
 // The media each kind of model takes. The image model takes images only.
@@ -42,6 +42,21 @@ const CREATE_IMAGE = "create-image";
 const UPLOAD_IMAGE = "upload-image";
 const MEDIA_LIBRARY = "media-library";
 
+function ImageModeTrigger() {
+  const t = useTranslations();
+
+  // The image mode needs an image model, so it cannot be entered until one is known to be available.
+  const { models, loading } = useModelCatalog("image");
+
+  return (
+    <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")} isDisabled={models.length === 0}>
+      <ImageIcon className="text-muted size-4 shrink-0" />
+      <Label>{t("chat.createImage")}</Label>
+      {!loading && models.length === 0 && <span className="text-muted text-xs">{t("chat.noImageModel")}</span>}
+    </Dropdown.Item>
+  );
+}
+
 /**
  * The actions of the composer for the kind of model the message runs. Text: attach images and documents,
  * switch to the image mode, add skills. Image (the image mode, or an image edit whatever the mode): attach
@@ -49,30 +64,33 @@ const MEDIA_LIBRARY = "media-library";
  */
 export function ActionSelector({ kind }: { kind: ModelKind }) {
   const t = useTranslations();
-  const { loadSkills, skills: allSkills } = useLoadSkills();
-  const imageModel = kind === "image";
-  const skills = imageModel ? [] : allSkills;
+  const [opened, setOpened] = useState(false);
   const { addSkill } = useChatComposer();
   const setMode = useGenerativeMode((s) => s.setMode);
-  // The image mode needs an image model, so it cannot be entered until one is known to be available.
-  const { models: imageModels, loading: loadingModels } = useModelCatalog("image");
-  const hasImageModel = imageModels.length > 0;
-  const uploadLabel = imageModel ? t("chat.uploadImage") : t("chat.uploadFile");
-  const fileInputID = useId();
-  const [libraryOpen, setLibraryOpen] = useState(false);
 
-  // The image model takes no skills, so they are loaded for the text kind only.
-  useEffect(() => {
-    if (!imageModel) {
-      loadSkills();
+  // load skills once the action dropdown is opened.
+  const skills = useChatSkills(opened && kind === "text");
+  const fileInputID = useId();
+  const [mediaLibOpened, setMediaLibOpened] = useState(false);
+
+  const label = () => {
+    switch (kind) {
+      case "text":
+        return t("chat.uploadFile");
+
+      case "image":
+        return t("chat.uploadImage");
+
+      default:
+        return "";
     }
-  }, [loadSkills, imageModel]);
+  };
 
   return (
     <>
       <MediaFileInput id={fileInputID} kinds={MEDIA_KINDS[kind]} />
-      <MediaLibraryModal isOpen={libraryOpen} onOpenChange={setLibraryOpen} kinds={MEDIA_KINDS[kind]} />
-      <Dropdown>
+      <MediaLibraryModal isOpen={mediaLibOpened} onOpenChange={setMediaLibOpened} kinds={MEDIA_KINDS[kind]} />
+      <Dropdown onOpenChange={setOpened}>
         <ChatComposeButton>
           <PlusIcon className="text-muted size-5" />
         </ChatComposeButton>
@@ -84,30 +102,22 @@ export function ActionSelector({ kind }: { kind: ModelKind }) {
               } else if (key === UPLOAD_IMAGE) {
                 document.getElementById(fileInputID)?.click();
               } else if (key === MEDIA_LIBRARY) {
-                setLibraryOpen(true);
+                setMediaLibOpened(true);
               }
             }}
           >
-            <Dropdown.Item id={UPLOAD_IMAGE} textValue={uploadLabel}>
+            <Dropdown.Item id={UPLOAD_IMAGE} textValue={label()}>
               <PaperclipIcon className="text-muted size-4 shrink-0" />
-              <Label>{uploadLabel}</Label>
+              <Label>{label()}</Label>
             </Dropdown.Item>
             <Dropdown.Item id={MEDIA_LIBRARY} textValue={t("chat.mediaLibrary")}>
               <ImagesIcon className="text-muted size-4 shrink-0" />
               <Label>{t("chat.mediaLibrary")}</Label>
             </Dropdown.Item>
-            {!imageModel && (
-              <Dropdown.Item id={CREATE_IMAGE} textValue={t("chat.createImage")} isDisabled={!hasImageModel}>
-                <ImageIcon className="text-muted size-4 shrink-0" />
-                <Label>{t("chat.createImage")}</Label>
-                {!hasImageModel && !loadingModels && (
-                  <span className="text-muted text-xs">{t("chat.noImageModel")}</span>
-                )}
-              </Dropdown.Item>
-            )}
-            {skills.length > 0 && (
+            {kind !== "image" && <ImageModeTrigger />}
+            {kind === "text" && (
               <Dropdown.SubmenuTrigger>
-                <Dropdown.Item id="skills" textValue={t("chat.skills")}>
+                <Dropdown.Item id="skills" textValue={t("chat.skills")} isDisabled={skills.length === 0}>
                   <HammerIcon className="text-muted size-4 shrink-0" />
                   <Label>{t("chat.skills")}</Label>
                   <Dropdown.SubmenuIndicator>

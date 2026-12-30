@@ -53,11 +53,12 @@ export interface InstalledSkill {
   source: string;
   icon: string;
   display: SkillDisplay;
-  // False for a skill that is only there because others need it.
-  explicit: boolean;
+  install_reason: "manual" | "dependency";
   required_by: string[];
   requirements: SkillRequirements;
   withdrawn: boolean;
+  // Only desktop reports the state of the local package.
+  local_status?: "ready" | "downloading" | "failed";
   app_types: DeviceType[];
   // The version an update installs, left out when there is none.
   update?: string;

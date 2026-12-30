@@ -174,7 +174,8 @@ function SkillPage({ name }: { name: string }) {
   const installed = skills.find((skill) => skill.name === name);
   const unavailableKey = getUnavailableKey(detail.app_types, device);
   // A skill that is there as a dependency can be installed by the user as well, which keeps it.
-  const canInstall = !installed || !installed.explicit || !!installed.update || installed.withdrawn;
+  const canInstall =
+    !installed || installed.install_reason === "dependency" || !!installed.update || installed.withdrawn;
   const updates = !!installed && (!!installed.update || installed.withdrawn);
 
   return (
@@ -184,7 +185,7 @@ function SkillPage({ name }: { name: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 text-3xl font-semibold wrap-anywhere">{getSkillName(detail, locale)}</h1>
           <div className="ms-auto flex items-center gap-2">
-            {installed?.explicit && (
+            {installed?.install_reason === "manual" && (
               <Button isDisabled={pending} variant="tertiary" onPress={() => void uninstall(name)}>
                 {t("skills.uninstall")}
               </Button>

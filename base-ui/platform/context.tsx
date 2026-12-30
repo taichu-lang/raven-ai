@@ -2,11 +2,9 @@
 
 import { useErrorToast } from "base-ui/hooks/useErrorToast";
 import { ApiError } from "base-ui/types/api";
-import { Skill } from "hero-next/chat";
 import { useTranslations } from "next-intl";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { ApiFetch, ApiRequestInit, ApiResult, requestApi } from "./request";
-import { SkillsLoader } from "./skills";
 import { noopTokenStore, TokenStore } from "./token";
 
 // Also the X-App-Type header value the api server receives; "app" is the mobile application.
@@ -17,7 +15,6 @@ export type Fetch = typeof fetch;
 // RavenPlatform defines all the interfaces that need different implementations depending on the device type.
 export interface RavenPlatform {
   device: DeviceType;
-  skillsLoader: SkillsLoader;
   // Persists the auth token. Different devices store it in different places (cookie, system keychain, ...).
   tokenStore: TokenStore;
   // Declares the base url using in fetch requests.
@@ -107,13 +104,8 @@ export function createAuthFetch(cache: TokenCache, onUnauthorized: () => void): 
   return authFetch as Fetch;
 }
 
-const noopLoader: SkillsLoader = {
-  loadSkills: async () => [],
-};
-
 const defaultContext: RavenPlatform = {
   device: "web",
-  skillsLoader: noopLoader,
   tokenStore: noopTokenStore,
   // We will use next.js api routers, so base url should be empty.
   baseUrl: "",
@@ -202,22 +194,4 @@ export function RavenPlatformProvider({
   );
 
   return <RavenPlatformContext.Provider value={platform}>{children}</RavenPlatformContext.Provider>;
-}
-
-export function useLoadSkills() {
-  const { skillsLoader } = useRavenPlatform();
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-
-  const loadSkills = useCallback(async () => {
-    setLoading(true);
-    try {
-      const skills = await skillsLoader.loadSkills();
-      setSkills(skills);
-    } finally {
-      setLoading(false);
-    }
-  }, [skillsLoader]);
-
-  return { skills, loadSkills, loading };
 }

@@ -85,7 +85,11 @@ function InstalledCard({
   return (
     <SkillCard
       skill={skill}
-      note={skill.explicit ? undefined : t("skills.requiredBy", { names: skill.required_by.join(", ") })}
+      note={
+        skill.install_reason === "dependency"
+          ? t("skills.requiredBy", { names: skill.required_by.join(", ") })
+          : undefined
+      }
       chips={
         skill.withdrawn ? (
           <Chip color="danger" size="sm" variant="soft">
@@ -101,7 +105,7 @@ function InstalledCard({
       }
       actions={
         <>
-          {skill.explicit && (
+          {skill.install_reason === "manual" && (
             <Button
               isDisabled={pending}
               size="sm"

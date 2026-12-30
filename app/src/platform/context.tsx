@@ -5,7 +5,6 @@ import { RavenPlatformProvider } from "base-ui/platform";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { localSkillsLoader } from "./skills";
 import { keychainTokenStore } from "./token";
 
 type AgentEndpoint = { url: string };
@@ -43,7 +42,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       value={{
         baseUrl: agent.url,
         device: "desktop",
-        skillsLoader: localSkillsLoader,
         tokenStore: keychainTokenStore,
         // Dynamic routing does not support in tauri app, as `output` is `export`. Use static routing.
         conversationRouter: (id) => `/chat?id=${id}`,
