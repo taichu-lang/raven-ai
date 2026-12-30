@@ -5,6 +5,7 @@ export {
   useLoadSkills,
   useFetch,
   useRavenPlatform,
+  type DeviceType,
   type Fetch,
   type TokenCache,
 } from "./context";

@@ -1,5 +1,5 @@
-import { MCPPageContent } from "base-ui/mcp/MCPPageContent";
+import { ExtensionsPageContent } from "base-ui/extensions/ExtensionsPageContent";
 
 export default function ExtensionPage() {
-  return <MCPPageContent />;
+  return <ExtensionsPageContent />;
 }

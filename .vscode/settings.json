@@ -1,0 +1,23 @@
+{
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit",
+    "source.organizeImports": "explicit",
+    "source.sortMembers": "explicit"
+  },
+  "tailwindCSS.experimental.configFile": {
+    "app/src/styles/globals.css": ["app/src/app/**", "app/src/components/**"],
+    "web/styles/globals.css": ["web/app/**", "base-ui/core/**"],
+    "hero-next/core/styles/dev.css": ["hero-next/core/**", "hero-next/blocks/**"],
+    "raven-portal/src/styles/globals.css": ["raven-portal/src/app/**", "raven-portal/src/components/**"]
+  },
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "tailwindCSS.classAttributes": ["class", "className"],
+  "tailwindCSS.experimental.classRegex": [
+    ["clsx\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"],
+    ["tv\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"],
+    ["\\bclass:\\s*[\"'`]([^\"'`]*)[\"'`]"]
+  ],
+  "cSpell.words": ["heroui", "Pressable", "qrcode", "wechat"]
+}

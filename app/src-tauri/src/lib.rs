@@ -12,7 +12,10 @@ fn greet(name: &str) -> String {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        // Used from rust only, to run the local agent sidecar: no shell permission is granted to the webview.
+        // Runs the local agent sidecar, from rust only: the webview must not get the execute / spawn permissions.
+        // It does get `shell:allow-open`, because the plugin injects a click handler that sends every
+        // `target="_blank"` link to `shell.open`, ahead of the opener plugin. By default that command only
+        // accepts http(s), mailto and tel urls.
         .plugin(tauri_plugin_shell::init())
         .manage(agent::AgentState::default())
         .invoke_handler(tauri::generate_handler![
